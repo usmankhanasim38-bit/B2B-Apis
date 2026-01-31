@@ -2,6 +2,7 @@ import { plainToInstance } from 'class-transformer';
 import {
   IsEnum,
   IsNumber,
+  IsOptional,
   IsString,
   Max,
   Min,
@@ -15,6 +16,16 @@ enum Environment {
   Test = 'test',
 }
 
+enum LogLevel {
+  Trace = 'trace',
+  Debug = 'debug',
+  Info = 'info',
+  Warn = 'warn',
+  Error = 'error',
+  Fatal = 'fatal',
+  Silent = 'silent',
+}
+
 class EnvironmentVariables {
   @IsEnum(Environment)
   NODE_ENV: Environment;
@@ -23,6 +34,10 @@ class EnvironmentVariables {
   @Min(1)
   @Max(65535)
   PORT: number;
+
+  @IsEnum(LogLevel)
+  @IsOptional()
+  LOG_LEVEL?: LogLevel;
 
   @IsString()
   DATABASE_HOST: string;

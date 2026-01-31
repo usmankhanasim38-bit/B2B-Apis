@@ -2,10 +2,15 @@ import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+
+  const logger = app.get(Logger);
+  app.useLogger(logger);
+
   const configService = app.get(ConfigService);
 
   app.useGlobalPipes(
@@ -26,10 +31,13 @@ async function bootstrap() {
   SwaggerModule.setup('api/docs', app, document);
 
   const port = configService.get<number>('port', 8080);
+  const environment = configService.get<string>('environment');
+
   await app.listen(port);
 
-  console.log(`Application running on: http://localhost:${port}`);
-  console.log(`Swagger docs: http://localhost:${port}/api/docs`);
-  console.log(`Environment: ${configService.get<string>('environment')}`);
+  logger.log(`Application running on: http://localhost:${port}`, 'Bootstrap');
+  logger.log(`Swagger docs: http://localhost:${port}/api/docs`, 'Bootstrap');
+  logger.log(`Environment: ${environment}`, 'Bootstrap');
 }
-bootstrap();
+
+void bootstrap();

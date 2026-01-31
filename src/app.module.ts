@@ -2,9 +2,10 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { LoggerModule } from 'nestjs-pino';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
-import { configuration, validate } from './config';
+import { configuration, getLoggerConfig, validate } from './config';
 import { ExampleModule } from './example/example.module';
 import { HealthModule } from './health/health.module';
 
@@ -15,6 +16,15 @@ import { HealthModule } from './health/health.module';
       envFilePath: `${process.env.NODE_ENV || 'dev'}.env`,
       load: [configuration],
       validate,
+    }),
+    LoggerModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => {
+        const environment = config.get<string>('environment')!;
+        const logLevel = config.get<string>('logLevel');
+        return getLoggerConfig(environment, logLevel);
+      },
     }),
     ThrottlerModule.forRootAsync({
       imports: [ConfigModule],
