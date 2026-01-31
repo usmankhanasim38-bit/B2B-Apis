@@ -5,6 +5,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { AppHttpModule } from './common';
 import { configuration, getLoggerConfig, validate } from './config';
 import { ExampleModule } from './example/example.module';
 import { HealthModule } from './health/health.module';
@@ -38,6 +39,7 @@ import { HealthModule } from './health/health.module';
         ],
       }),
     }),
+    AppHttpModule,
     HealthModule,
     ExampleModule,
   ],

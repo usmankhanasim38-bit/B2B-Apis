@@ -20,4 +20,11 @@ export default () => ({
     ttl: parseInt(process.env.THROTTLE_TTL || '60000', 10),
     limit: parseInt(process.env.THROTTLE_LIMIT || '100', 10),
   },
+
+  http: {
+    timeout: parseInt(process.env.HTTP_TIMEOUT || '5000', 10),
+    maxRedirects: parseInt(process.env.HTTP_MAX_REDIRECTS || '5', 10),
+    retryAttempts: parseInt(process.env.HTTP_RETRY_ATTEMPTS || '3', 10),
+    retryDelay: parseInt(process.env.HTTP_RETRY_DELAY || '1000', 10),
+  },
 });

@@ -67,6 +67,22 @@ class EnvironmentVariables {
 
   @IsNumber()
   THROTTLE_LIMIT: number;
+
+  @IsNumber()
+  @IsOptional()
+  HTTP_TIMEOUT?: number;
+
+  @IsNumber()
+  @IsOptional()
+  HTTP_MAX_REDIRECTS?: number;
+
+  @IsNumber()
+  @IsOptional()
+  HTTP_RETRY_ATTEMPTS?: number;
+
+  @IsNumber()
+  @IsOptional()
+  HTTP_RETRY_DELAY?: number;
 }
 
 export function validate(config: Record<string, unknown>) {
