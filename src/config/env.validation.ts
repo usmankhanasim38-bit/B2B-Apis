@@ -40,6 +40,9 @@ class EnvironmentVariables {
   LOG_LEVEL?: LogLevel;
 
   @IsString()
+  DATABASE_URL: string;
+
+  @IsString()
   DATABASE_HOST: string;
 
   @IsNumber()

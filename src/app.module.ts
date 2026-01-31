@@ -9,12 +9,13 @@ import { AppHttpModule } from './common';
 import { configuration, getLoggerConfig, validate } from './config';
 import { ExampleModule } from './example/example.module';
 import { HealthModule } from './health/health.module';
+import { PrismaModule } from './prisma';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      envFilePath: `${process.env.NODE_ENV || 'dev'}.env`,
+      envFilePath: `${process.env.NODE_ENV || 'development'}.env`,
       load: [configuration],
       validate,
     }),
@@ -40,6 +41,7 @@ import { HealthModule } from './health/health.module';
       }),
     }),
     AppHttpModule,
+    PrismaModule,
     HealthModule,
     ExampleModule,
   ],

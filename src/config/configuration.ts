@@ -4,6 +4,7 @@ export default () => ({
   logLevel: process.env.LOG_LEVEL,
 
   database: {
+    url: process.env.DATABASE_URL,
     host: process.env.DATABASE_HOST,
     port: parseInt(process.env.DATABASE_PORT || '5432', 10),
     username: process.env.DATABASE_USERNAME,
