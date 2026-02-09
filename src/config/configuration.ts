@@ -28,4 +28,16 @@ export default () => ({
     retryAttempts: parseInt(process.env.HTTP_RETRY_ATTEMPTS || '3', 10),
     retryDelay: parseInt(process.env.HTTP_RETRY_DELAY || '1000', 10),
   },
+
+  d365: {
+    tenantId: process.env.D365_TENANT_ID,
+    clientId: process.env.D365_CLIENT_ID,
+    clientSecret: process.env.D365_CLIENT_SECRET,
+    baseUrl: process.env.D365_BASE_URL,
+    tokenBufferSeconds: parseInt(
+      process.env.D365_TOKEN_BUFFER_SECONDS || '300',
+      10,
+    ),
+    timeout: parseInt(process.env.D365_TIMEOUT || '30000', 10),
+  },
 });

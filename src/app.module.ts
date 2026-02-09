@@ -7,6 +7,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AppHttpModule } from './common';
 import { configuration, getLoggerConfig, validate } from './config';
+import { DynamicsModule } from './dynamics/dynamics.module';
 import { ExampleModule } from './example/example.module';
 import { HealthModule } from './health/health.module';
 import { PrismaModule } from './prisma';
@@ -44,6 +45,7 @@ import { PrismaModule } from './prisma';
     PrismaModule,
     HealthModule,
     ExampleModule,
+    DynamicsModule,
   ],
   controllers: [AppController],
   providers: [

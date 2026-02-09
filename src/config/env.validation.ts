@@ -86,6 +86,26 @@ class EnvironmentVariables {
   @IsNumber()
   @IsOptional()
   HTTP_RETRY_DELAY?: number;
+
+  @IsString()
+  D365_TENANT_ID: string;
+
+  @IsString()
+  D365_CLIENT_ID: string;
+
+  @IsString()
+  D365_CLIENT_SECRET: string;
+
+  @IsString()
+  D365_BASE_URL: string;
+
+  @IsNumber()
+  @IsOptional()
+  D365_TOKEN_BUFFER_SECONDS?: number;
+
+  @IsNumber()
+  @IsOptional()
+  D365_TIMEOUT?: number;
 }
 
 export function validate(config: Record<string, unknown>) {
