@@ -25,6 +25,7 @@ async function bootstrap() {
     .setTitle('Tanseeq API')
     .setDescription('Tanseeq API documentation')
     .setVersion('1.0')
+    .addBearerAuth()
     .build();
 
   const document = SwaggerModule.createDocument(app, config);

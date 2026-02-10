@@ -11,6 +11,12 @@ import { DynamicsModule } from './dynamics/dynamics.module';
 import { ExampleModule } from './example/example.module';
 import { HealthModule } from './health/health.module';
 import { PrismaModule } from './prisma';
+import { CaslModule } from './casl/casl.module';
+import { AuditModule } from './audit/audit.module';
+import { AuthModule } from './auth/auth.module';
+import { UsersModule } from './users/users.module';
+import { RolesModule } from './roles/roles.module';
+import { PermissionsModule } from './permissions/permissions.module';
 
 @Module({
   imports: [
@@ -43,6 +49,12 @@ import { PrismaModule } from './prisma';
     }),
     AppHttpModule,
     PrismaModule,
+    CaslModule,
+    AuditModule,
+    AuthModule,
+    UsersModule,
+    RolesModule,
+    PermissionsModule,
     HealthModule,
     ExampleModule,
     DynamicsModule,

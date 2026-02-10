@@ -65,6 +65,12 @@ class EnvironmentVariables {
   @IsString()
   JWT_EXPIRES_IN: string;
 
+  @IsString()
+  JWT_REFRESH_SECRET: string;
+
+  @IsString()
+  JWT_REFRESH_EXPIRES_IN: string;
+
   @IsNumber()
   THROTTLE_TTL: number;
 
