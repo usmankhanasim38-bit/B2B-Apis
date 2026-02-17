@@ -1,98 +1,535 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Tanseeq API - Backend Documentation
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+NestJS backend service for the Tanseeq application, deployed to AWS ECS Fargate.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## 📋 Table of Contents
 
-## Description
+- [Overview](#overview)
+- [Technology Stack](#technology-stack)
+- [Project Structure](#project-structure)
+- [Local Development](#local-development)
+- [Docker](#docker)
+- [CI/CD Pipeline](#cicd-pipeline)
+- [Environment Configuration](#environment-configuration)
+- [Database Migrations](#database-migrations)
+- [Deployment](#deployment)
+- [Troubleshooting](#troubleshooting)
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## 🎯 Overview
 
-## Project setup
+The Tanseeq API is a RESTful backend service built with NestJS, PostgreSQL, and Prisma ORM. It runs as a containerized application on AWS ECS Fargate, fronted by an Application Load Balancer.
 
-```bash
-$ npm install
+### Key Features
+
+- **Authentication & Authorization** with JWT and CASL
+- **Database ORM** with Prisma
+- **API Documentation** with Swagger/OpenAPI
+- **Structured Logging** with Pino
+- **Health Checks** for container orchestration
+- **Rate Limiting** with @nestjs/throttler
+- **Automated Testing** with Jest
+
+## 🛠️ Technology Stack
+
+- **Framework:** NestJS 11.x
+- **Runtime:** Node.js 20.x
+- **Database:** PostgreSQL 16.x
+- **ORM:** Prisma 7.x
+- **Authentication:** Passport.js + JWT
+- **Testing:** Jest
+- **Containerization:** Docker
+- **Orchestration:** AWS ECS Fargate
+
+## 📁 Project Structure
+
+```
+tanseeq-api/
+├── src/
+│   ├── main.ts              # Application entry point
+│   ├── app.module.ts        # Root module
+│   ├── health/              # Health check endpoint
+│   └── [feature-modules]/   # Feature modules
+├── prisma/
+│   ├── schema.prisma        # Database schema
+│   ├── migrations/          # Database migrations
+│   └── seed.ts              # Database seeding
+├── test/                    # E2E tests
+├── Dockerfile               # Multi-stage Docker build
+├── .dockerignore            # Docker build exclusions
+├── docker-compose.yml       # Local PostgreSQL setup
+├── .github/
+│   └── workflows/
+│       └── deploy.yml       # CI/CD pipeline
+└── package.json             # Dependencies and scripts
 ```
 
-## Compile and run the project
+## 💻 Local Development
+
+### Prerequisites
+
+- Node.js 20.x
+- Docker & Docker Compose (for local PostgreSQL)
+- npm or yarn
+
+### Setup
+
+1. **Install dependencies:**
+   ```bash
+   npm install
+   ```
+
+2. **Start local PostgreSQL:**
+   ```bash
+   npm run docker:up
+   ```
+
+3. **Configure environment:**
+   ```bash
+   cp .env.example .env
+   # Edit .env with your local configuration
+   ```
+
+4. **Generate Prisma client:**
+   ```bash
+   npm run prisma:generate
+   ```
+
+5. **Run database migrations:**
+   ```bash
+   npm run prisma:migrate:dev
+   ```
+
+6. **Start development server:**
+   ```bash
+   npm run start:dev
+   ```
+
+   The API will be available at `http://localhost:3000`
+
+### Available Scripts
 
 ```bash
-# development
-$ npm run start
+# Development
+npm run start:dev          # Start with hot reload
+npm run start:debug        # Start with debugger
 
-# watch mode
-$ npm run start:dev
+# Building
+npm run build              # Compile TypeScript
 
-# production mode
-$ npm run start:prod
+# Testing
+npm run test               # Run unit tests
+npm run test:watch         # Run tests in watch mode
+npm run test:cov           # Run tests with coverage
+npm run test:e2e           # Run end-to-end tests
+
+# Database
+npm run prisma:generate    # Generate Prisma client
+npm run prisma:migrate:dev # Create and apply migration
+npm run prisma:studio      # Open Prisma Studio GUI
+npm run prisma:seed        # Seed database with test data
+
+# Code Quality
+npm run lint               # Lint code
+npm run format             # Format code with Prettier
+
+# Docker
+npm run docker:up          # Start PostgreSQL container
+npm run docker:down        # Stop PostgreSQL container
 ```
 
-## Run tests
+## 🐳 Docker
+
+### Building the Image
 
 ```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
+docker build -t tanseeq-api:latest .
 ```
 
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+### Running Locally
 
 ```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+docker run -p 3000:3000 \
+  -e DATABASE_URL="postgresql://user:pass@host:5432/db" \
+  -e NODE_ENV="production" \
+  tanseeq-api:latest
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+### Multi-Stage Build
 
-## Resources
+The Dockerfile uses a multi-stage build to optimize image size:
 
-Check out a few resources that may come in handy when working with NestJS:
+1. **deps stage:** Install production dependencies
+2. **builder stage:** Build the application
+3. **runner stage:** Create minimal runtime image (~200MB)
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+## 🚀 CI/CD Pipeline
 
-## Support
+### GitHub Actions Workflow
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+Location: `.github/workflows/deploy.yml`
 
-## Stay in touch
+### Branch → Environment Mapping
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+| Branch    | Environment | Triggers On             |
+|-----------|-------------|-------------------------|
+| `develop` | dev         | Push to develop         |
+| `uat`     | uat         | Push to uat             |
+| `main`    | prod        | Push to main (⚠️ infra must exist) |
 
-## License
+### Pipeline Stages
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+1. **Setup** - Determine target environment from branch
+2. **Build** - Compile, test, and build Docker image
+3. **Migrate** - Run Prisma migrations on target database
+4. **Deploy** - Update ECS service with new image
+5. **Notify** - Report deployment status
+
+### Required GitHub Secrets
+
+Configure these secrets in your GitHub repository settings:
+
+```
+AWS_ACCESS_KEY_ID          # AWS access key for deployment
+AWS_SECRET_ACCESS_KEY      # AWS secret key for deployment
+```
+
+**Note:** The pipeline automatically retrieves database credentials from AWS Secrets Manager.
+
+### Pipeline Execution Flow
+
+```
+┌─────────────────────────────────────────────────────────┐
+│                    Push to Branch                       │
+└───────────────────────┬─────────────────────────────────┘
+                        │
+                        ▼
+┌─────────────────────────────────────────────────────────┐
+│  Step 1: Determine Environment (dev/uat/prod)          │
+└───────────────────────┬─────────────────────────────────┘
+                        │
+                        ▼
+┌─────────────────────────────────────────────────────────┐
+│  Step 2: Build & Test                                   │
+│  - Install dependencies                                 │
+│  - Run linter                                           │
+│  - Run tests                                            │
+│  - Build Docker image                                   │
+│  - Scan for vulnerabilities                             │
+│  - Push to ECR                                          │
+└───────────────────────┬─────────────────────────────────┘
+                        │
+                        ▼
+┌─────────────────────────────────────────────────────────┐
+│  Step 3: Database Migration                             │
+│  - Get DB credentials from Secrets Manager              │
+│  - Run prisma migrate deploy                            │
+└───────────────────────┬─────────────────────────────────┘
+                        │
+                        ▼
+┌─────────────────────────────────────────────────────────┐
+│  Step 4: Deploy to ECS                                  │
+│  - Update task definition with new image                │
+│  - Update ECS service                                   │
+│  - Wait for service to stabilize                        │
+└───────────────────────┬─────────────────────────────────┘
+                        │
+                        ▼
+┌─────────────────────────────────────────────────────────┐
+│  Step 5: Notify Results                                 │
+└─────────────────────────────────────────────────────────┘
+```
+
+### Triggering Deployment
+
+**Automatic:**
+```bash
+git checkout develop
+git add .
+git commit -m "feat: add new feature"
+git push origin develop  # Triggers dev deployment
+```
+
+**Manual:**
+1. Go to GitHub Actions tab
+2. Select "Deploy Backend to AWS ECS"
+3. Click "Run workflow"
+4. Choose environment (dev/uat/prod)
+
+## ⚙️ Environment Configuration
+
+### Environment Variables
+
+The application uses environment variables for configuration:
+
+| Variable           | Description                    | Example                          |
+|--------------------|--------------------------------|----------------------------------|
+| `NODE_ENV`         | Environment mode               | `development`, `production`      |
+| `PORT`             | Application port               | `3000`                           |
+| `DATABASE_URL`     | PostgreSQL connection string   | `postgresql://user:pass@host/db` |
+| `JWT_SECRET`       | Secret for JWT signing         | (generated securely)             |
+| `AWS_REGION`       | AWS region                     | `eu-north-1`                     |
+
+### Environment-Specific Configuration
+
+**Development (local):**
+- Uses `docker-compose.yml` for PostgreSQL
+- Environment from `.env` file
+- Debug logging enabled
+
+**Dev/UAT/Prod (AWS):**
+- Database credentials from AWS Secrets Manager
+- Environment variables from ECS task definition
+- Secrets injected at runtime (not in image)
+
+### Adding New Environment Variables
+
+1. **For local development:** Add to `.env`
+
+2. **For AWS deployment:**
+   
+   **Non-sensitive:**
+   ```hcl
+   # In tanseeq-infra/envs/{env}/main.tf
+   module "ecs" {
+     environment_variables = {
+       NEW_VAR = "value"
+     }
+   }
+   ```
+
+   **Sensitive (secrets):**
+   ```bash
+   # Store in SSM Parameter Store
+   aws ssm put-parameter \
+     --name "/tanseeq/dev/MY_SECRET" \
+     --value "secret-value" \
+     --type "SecureString"
+   ```
+
+   Then update ECS module to reference it.
+
+## 🗄️ Database Migrations
+
+### Creating Migrations
+
+```bash
+# Create a new migration
+npm run prisma:migrate:dev
+
+# This will:
+# 1. Generate SQL migration files
+# 2. Apply migration to local database
+# 3. Regenerate Prisma client
+```
+
+### Applying Migrations
+
+**Locally:**
+```bash
+npm run prisma:migrate:dev
+```
+
+**On AWS (automatic during deployment):**
+Migrations run automatically in the CI/CD pipeline before deploying new containers.
+
+**Manual migration on AWS:**
+```bash
+# Get database URL from Secrets Manager
+aws secretsmanager get-secret-value \
+  --secret-id tanseeq-rds-master-password-dev \
+  --query SecretString --output text
+
+# Run migration
+DATABASE_URL="postgresql://..." npx prisma migrate deploy
+```
+
+### Migration Best Practices
+
+1. **Test locally first** before pushing
+2. **Review generated SQL** in `prisma/migrations/`
+3. **Avoid breaking changes** (add new columns as nullable first)
+4. **Backup production database** before major migrations
+5. **Use transactions** (Prisma does this automatically)
+
+## 🌐 Deployment
+
+### Deploying to Dev
+
+```bash
+git checkout develop
+git pull
+# Make your changes
+git add .
+git commit -m "feat: your feature"
+git push origin develop
+```
+
+GitHub Actions will automatically:
+1. Build and test the code
+2. Push Docker image to ECR
+3. Run database migrations
+4. Deploy to ECS dev environment
+
+### Deploying to UAT
+
+```bash
+git checkout uat
+git merge develop  # Or cherry-pick specific commits
+git push origin uat
+```
+
+### Deploying to Prod (When Ready)
+
+⚠️ **Prerequisites:**
+- Production infrastructure must be created (see `tanseeq-infra/README.md`)
+- `main` branch protection rules should be enabled
+
+```bash
+git checkout main
+git merge uat  # Only after UAT approval
+git push origin main
+```
+
+### Deployment Verification
+
+After deployment completes:
+
+1. **Check ECS service:**
+   ```bash
+   aws ecs describe-services \
+     --cluster tanseeq-cluster-dev \
+     --services tanseeq-api-dev
+   ```
+
+2. **Check health endpoint:**
+   ```bash
+   curl http://ALB_DNS_NAME/health
+   ```
+
+3. **View logs:**
+   ```bash
+   aws logs tail /ecs/tanseeq-api-dev --follow
+   ```
+
+## 🔧 Troubleshooting
+
+### Issue: Container fails health checks
+
+**Symptoms:** ECS tasks start but immediately get terminated.
+
+**Solution:**
+1. Check CloudWatch Logs: `/ecs/tanseeq-api-{env}`
+2. Verify database connectivity
+3. Ensure `/health` endpoint responds with 200
+
+### Issue: Database migration fails
+
+**Symptoms:** Pipeline fails at migration step.
+
+**Solution:**
+1. Check migration SQL for errors
+2. Verify database credentials in Secrets Manager
+3. Ensure database is accessible from GitHub Actions
+4. Run migration manually with verbose logging:
+   ```bash
+   DATABASE_URL="..." npx prisma migrate deploy --debug
+   ```
+
+### Issue: ECR push fails
+
+**Symptoms:** "denied: Your authorization token has expired"
+
+**Solution:**
+1. Verify AWS credentials in GitHub Secrets
+2. Check IAM permissions for ECR push
+3. Re-run workflow
+
+### Issue: ECS service won't stabilize
+
+**Symptoms:** Deployment takes forever or fails.
+
+**Solution:**
+1. Check ECS task stopped reason
+2. Review security group rules
+3. Verify target group health checks
+4. Check container logs
+
+### Viewing Logs
+
+**CloudWatch Logs:**
+```bash
+aws logs tail /ecs/tanseeq-api-dev --follow
+```
+
+**ECS Task Logs (via AWS Console):**
+1. Go to ECS → Clusters → tanseeq-cluster-dev
+2. Click on Tasks
+3. Click on a task ID
+4. View "Logs" tab
+
+## 📚 API Documentation
+
+### Swagger/OpenAPI
+
+Access interactive API documentation:
+
+- **Dev:** `http://ALB_DNS_NAME/api`
+- **UAT:** `http://ALB_DNS_NAME/api`
+- **Prod:** `http://ALB_DNS_NAME/api`
+
+### Health Check Endpoint
+
+```bash
+GET /health
+
+Response:
+{
+  "status": "ok",
+  "info": {
+    "database": { "status": "up" }
+  }
+}
+```
+
+## 🔐 Security
+
+- **No secrets in code** - All secrets in AWS Secrets Manager/SSM
+- **Non-root container user** - Docker runs as user `nestjs` (UID 1001)
+- **Private subnets** - ECS tasks have no direct internet access
+- **Security groups** - Only ALB can reach ECS tasks
+- **Rate limiting** - Prevents brute force attacks
+- **JWT authentication** - Secure token-based auth
+
+## 🎯 Adding Production Environment
+
+When production infrastructure is created:
+
+1. **Ensure `main` branch exists:**
+   ```bash
+   git checkout -b main
+   git push origin main
+   ```
+
+2. **Set up branch protection rules** in GitHub
+
+3. **Deploy infrastructure** (see `tanseeq-infra/README.md`)
+
+4. **First production deployment:**
+   ```bash
+   git checkout main
+   git merge uat
+   git push origin main  # Triggers production deployment
+   ```
+
+## 📞 Support
+
+- **Infrastructure Issues:** See `tanseeq-infra/README.md`
+- **CI/CD Issues:** Check GitHub Actions logs
+- **Runtime Issues:** Check CloudWatch Logs
+- **Database Issues:** Check RDS console and Prisma logs
+
+---
+
+**Last Updated:** February 2026  
+**Node Version:** 20.x  
+**NestJS Version:** 11.x
