@@ -7,14 +7,21 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AppHttpModule } from './common';
 import { configuration, getLoggerConfig, validate } from './config';
-import { ExampleModule } from './example/example.module';
+import { DynamicsModule } from './dynamics/dynamics.module';
 import { HealthModule } from './health/health.module';
+import { PrismaModule } from './prisma';
+import { CaslModule } from './casl/casl.module';
+import { AuditModule } from './audit/audit.module';
+import { AuthModule } from './auth/auth.module';
+import { UsersModule } from './users/users.module';
+import { RolesModule } from './roles/roles.module';
+import { PermissionsModule } from './permissions/permissions.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      envFilePath: `${process.env.NODE_ENV || 'dev'}.env`,
+      envFilePath: `${process.env.NODE_ENV || 'development'}.env`,
       load: [configuration],
       validate,
     }),
@@ -40,8 +47,15 @@ import { HealthModule } from './health/health.module';
       }),
     }),
     AppHttpModule,
+    PrismaModule,
+    CaslModule,
+    AuditModule,
+    AuthModule,
+    UsersModule,
+    RolesModule,
+    PermissionsModule,
     HealthModule,
-    ExampleModule,
+    DynamicsModule,
   ],
   controllers: [AppController],
   providers: [

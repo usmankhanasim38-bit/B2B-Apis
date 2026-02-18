@@ -1,0 +1,205 @@
+import { HttpService } from '@nestjs/axios';
+import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { AxiosError } from 'axios';
+import { catchError, firstValueFrom, retry, timer } from 'rxjs';
+import { DynamicsAuthService } from './dynamics-auth.service';
+
+export interface ODataResponse<T = Record<string, unknown>> {
+  '@odata.context': string;
+  '@odata.count'?: number;
+  value: T[];
+}
+
+export interface ODataEntitySet {
+  name: string;
+  kind: string;
+  url: string;
+}
+
+export interface ODataQueryOptions {
+  $filter?: string;
+  $select?: string;
+  $top?: number;
+  $skip?: number;
+  $orderby?: string;
+  $count?: boolean;
+}
+
+@Injectable()
+export class DynamicsHttpService {
+  private readonly logger = new Logger(DynamicsHttpService.name);
+  private readonly baseUrl: string;
+  private readonly timeout: number;
+  private readonly retryAttempts: number;
+  private readonly retryDelay: number;
+
+  constructor(
+    private readonly httpService: HttpService,
+    private readonly configService: ConfigService,
+    private readonly authService: DynamicsAuthService,
+  ) {
+    this.baseUrl = this.configService.get<string>('d365.baseUrl')!;
+    // Coerce to number; use 90s default if unset (set D365_TIMEOUT=90000 in .env if Employees/timeouts occur)
+    const rawTimeout = this.configService.get<number | string>(
+      'd365.timeout',
+      90000,
+    );
+    this.timeout =
+      typeof rawTimeout === 'number'
+        ? rawTimeout
+        : parseInt(String(rawTimeout), 10) || 90000;
+    this.retryAttempts = this.configService.get<number>(
+      'http.retryAttempts',
+      3,
+    );
+    this.retryDelay = this.configService.get<number>('http.retryDelay', 1000);
+  }
+
+  async getEntityList(): Promise<ODataResponse<ODataEntitySet>> {
+    const token = await this.authService.getAccessToken();
+    const url = `${this.baseUrl}/data/`;
+
+    this.logger.debug('Fetching D365 entity list');
+
+    const { data } = await firstValueFrom(
+      this.httpService
+        .get<ODataResponse<ODataEntitySet>>(url, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+          },
+          timeout: this.timeout,
+        })
+        .pipe(
+          retry({
+            count: this.retryAttempts,
+            delay: (error, retryCount) => {
+              this.logger.warn(
+                `Retry attempt ${retryCount} for D365 entity list after error`,
+              );
+              return timer(this.retryDelay * retryCount);
+            },
+          }),
+          catchError((error: AxiosError) => {
+            this.logger.error(
+              `Failed to fetch D365 entity list: ${error.message}`,
+              error.stack,
+            );
+            throw error;
+          }),
+        ),
+    );
+
+    this.logger.debug(
+      `Fetched ${data.value?.length ?? 0} entity sets from D365`,
+    );
+
+    return data;
+  }
+
+  async queryEntity(
+    entityName: string,
+    queryOptions?: ODataQueryOptions,
+  ): Promise<ODataResponse> {
+    const token = await this.authService.getAccessToken();
+    const url = `${this.baseUrl}/data/${entityName}`;
+
+    const params: Record<string, string | number | boolean> = {};
+    if (queryOptions?.$filter) params['$filter'] = queryOptions.$filter;
+    if (queryOptions?.$select) params['$select'] = queryOptions.$select;
+    if (queryOptions?.$top !== undefined) params['$top'] = queryOptions.$top;
+    if (queryOptions?.$skip !== undefined) params['$skip'] = queryOptions.$skip;
+    if (queryOptions?.$orderby) params['$orderby'] = queryOptions.$orderby;
+    if (queryOptions?.$count) params['$count'] = true;
+
+    this.logger.debug(
+      `Querying D365 entity: ${entityName} with params: ${JSON.stringify(params)}`,
+    );
+
+    const { data } = await firstValueFrom(
+      this.httpService
+        .get<ODataResponse>(url, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+          },
+          params,
+          timeout: this.timeout,
+        })
+        .pipe(
+          retry({
+            count: this.retryAttempts,
+            delay: (error, retryCount) => {
+              this.logger.warn(
+                `Retry attempt ${retryCount} for D365 entity ${entityName} after error`,
+              );
+              return timer(this.retryDelay * retryCount);
+            },
+          }),
+          catchError((error: AxiosError) => {
+            this.logger.error(
+              `Failed to query D365 entity ${entityName}: ${error.message}`,
+              error.stack,
+            );
+            throw error;
+          }),
+        ),
+    );
+
+    this.logger.debug(
+      `Fetched ${data.value?.length ?? 0} records from D365 entity: ${entityName}`,
+    );
+
+    return data;
+  }
+
+  async getEntityRecord(
+    entityName: string,
+    recordId: string,
+    selectFields?: string,
+  ): Promise<Record<string, unknown>> {
+    const token = await this.authService.getAccessToken();
+    const url = `${this.baseUrl}/data/${entityName}(${recordId})`;
+
+    const params: Record<string, string> = {};
+    if (selectFields) params['$select'] = selectFields;
+
+    this.logger.debug(`Fetching D365 record: ${entityName}(${recordId})`);
+
+    const { data } = await firstValueFrom(
+      this.httpService
+        .get<Record<string, unknown>>(url, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+          },
+          params,
+          timeout: this.timeout,
+        })
+        .pipe(
+          retry({
+            count: this.retryAttempts,
+            delay: (error, retryCount) => {
+              this.logger.warn(
+                `Retry attempt ${retryCount} for D365 record ${entityName}(${recordId}) after error`,
+              );
+              return timer(this.retryDelay * retryCount);
+            },
+          }),
+          catchError((error: AxiosError) => {
+            this.logger.error(
+              `Failed to fetch D365 record ${entityName}(${recordId}): ${error.message}`,
+              error.stack,
+            );
+            throw error;
+          }),
+        ),
+    );
+
+    return data;
+  }
+}

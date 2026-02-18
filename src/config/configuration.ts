@@ -4,6 +4,7 @@ export default () => ({
   logLevel: process.env.LOG_LEVEL,
 
   database: {
+    url: process.env.DATABASE_URL,
     host: process.env.DATABASE_HOST,
     port: parseInt(process.env.DATABASE_PORT || '5432', 10),
     username: process.env.DATABASE_USERNAME,
@@ -14,6 +15,8 @@ export default () => ({
   jwt: {
     secret: process.env.JWT_SECRET,
     expiresIn: process.env.JWT_EXPIRES_IN,
+    refreshSecret: process.env.JWT_REFRESH_SECRET,
+    refreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN,
   },
 
   throttle: {
@@ -26,5 +29,17 @@ export default () => ({
     maxRedirects: parseInt(process.env.HTTP_MAX_REDIRECTS || '5', 10),
     retryAttempts: parseInt(process.env.HTTP_RETRY_ATTEMPTS || '3', 10),
     retryDelay: parseInt(process.env.HTTP_RETRY_DELAY || '1000', 10),
+  },
+
+  d365: {
+    tenantId: process.env.D365_TENANT_ID,
+    clientId: process.env.D365_CLIENT_ID,
+    clientSecret: process.env.D365_CLIENT_SECRET,
+    baseUrl: process.env.D365_BASE_URL,
+    tokenBufferSeconds: parseInt(
+      process.env.D365_TOKEN_BUFFER_SECONDS || '300',
+      10,
+    ),
+    timeout: parseInt(process.env.D365_TIMEOUT || '90000', 10), // 90s default; D365 F&O/sandbox can be slow
   },
 });

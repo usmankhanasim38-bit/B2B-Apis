@@ -40,6 +40,9 @@ class EnvironmentVariables {
   LOG_LEVEL?: LogLevel;
 
   @IsString()
+  DATABASE_URL: string;
+
+  @IsString()
   DATABASE_HOST: string;
 
   @IsNumber()
@@ -62,6 +65,12 @@ class EnvironmentVariables {
   @IsString()
   JWT_EXPIRES_IN: string;
 
+  @IsString()
+  JWT_REFRESH_SECRET: string;
+
+  @IsString()
+  JWT_REFRESH_EXPIRES_IN: string;
+
   @IsNumber()
   THROTTLE_TTL: number;
 
@@ -83,6 +92,26 @@ class EnvironmentVariables {
   @IsNumber()
   @IsOptional()
   HTTP_RETRY_DELAY?: number;
+
+  @IsString()
+  D365_TENANT_ID: string;
+
+  @IsString()
+  D365_CLIENT_ID: string;
+
+  @IsString()
+  D365_CLIENT_SECRET: string;
+
+  @IsString()
+  D365_BASE_URL: string;
+
+  @IsNumber()
+  @IsOptional()
+  D365_TOKEN_BUFFER_SECONDS?: number;
+
+  @IsNumber()
+  @IsOptional()
+  D365_TIMEOUT?: number;
 }
 
 export function validate(config: Record<string, unknown>) {
