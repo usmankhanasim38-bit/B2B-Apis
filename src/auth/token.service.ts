@@ -43,7 +43,7 @@ export class TokenService {
 
     return this.jwtService.sign(payload, {
       secret: this.jwtSecret,
-      expiresIn: this.jwtExpiresIn,
+      expiresIn: this.jwtExpiresIn as string | number,
     });
   }
 
@@ -61,7 +61,7 @@ export class TokenService {
 
     const refreshToken = this.jwtService.sign(payload, {
       secret: this.jwtRefreshSecret,
-      expiresIn: this.jwtRefreshExpiresIn,
+      expiresIn: this.jwtRefreshExpiresIn as string | number,
     });
 
     // Calculate expiration date

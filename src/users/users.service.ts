@@ -21,7 +21,13 @@ export class UsersService {
   ) {}
 
   async create(createUserDto: CreateUserDto, createdById?: string) {
-    const { email, password, employeeId, roleId, ...rest } = createUserDto;
+    const {
+      email,
+      password: userPassword,
+      employeeId,
+      roleId,
+      ...rest
+    } = createUserDto;
 
     // Check if email already exists
     const existingUser = await this.prisma.user.findUnique({
@@ -53,7 +59,7 @@ export class UsersService {
     }
 
     // Hash password
-    const hashedPassword = await this.passwordService.hash(password);
+    const hashedPassword = await this.passwordService.hash(userPassword);
 
     // Create user
     const user = await this.prisma.user.create({
@@ -81,7 +87,8 @@ export class UsersService {
 
     this.logger.log(`User created: ${user.email}`);
 
-    const { password, ...userWithoutPassword } = user;
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { password: _, ...userWithoutPassword } = user;
     return userWithoutPassword;
   }
 

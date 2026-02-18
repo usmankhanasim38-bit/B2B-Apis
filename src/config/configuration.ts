@@ -40,6 +40,6 @@ export default () => ({
       process.env.D365_TOKEN_BUFFER_SECONDS || '300',
       10,
     ),
-    timeout: parseInt(process.env.D365_TIMEOUT || '30000', 10),
+    timeout: parseInt(process.env.D365_TIMEOUT || '90000', 10), // 90s default; D365 F&O/sandbox can be slow
   },
 });

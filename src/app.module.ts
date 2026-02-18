@@ -8,7 +8,6 @@ import { AppService } from './app.service';
 import { AppHttpModule } from './common';
 import { configuration, getLoggerConfig, validate } from './config';
 import { DynamicsModule } from './dynamics/dynamics.module';
-import { ExampleModule } from './example/example.module';
 import { HealthModule } from './health/health.module';
 import { PrismaModule } from './prisma';
 import { CaslModule } from './casl/casl.module';
@@ -56,7 +55,6 @@ import { PermissionsModule } from './permissions/permissions.module';
     RolesModule,
     PermissionsModule,
     HealthModule,
-    ExampleModule,
     DynamicsModule,
   ],
   controllers: [AppController],

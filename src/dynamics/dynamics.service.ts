@@ -29,15 +29,17 @@ export class DynamicsService {
   async queryEntity(
     entityName: string,
     query: DynamicsQueryDto,
+    options?: { defaultTop?: number },
   ): Promise<DynamicsEntityResponseDto> {
     this.logger.debug(`Querying entity: ${entityName}`);
 
+    const top = options?.defaultTop ?? query.$top;
     const odataResponse = await this.dynamicsHttpService.queryEntity(
       entityName,
       {
         $filter: query.$filter,
         $select: query.$select,
-        $top: query.$top,
+        $top: top,
         $skip: query.$skip,
         $orderby: query.$orderby,
         $count: query.$count,
@@ -63,5 +65,38 @@ export class DynamicsService {
       recordId,
       selectFields,
     );
+  }
+
+  // ==================== Entity-specific (same as queryEntity with fixed entity name) ====================
+
+  async getWorkDoneHeaders(query: DynamicsQueryDto) {
+    return this.queryEntity('WDApprovedHeaders', query);
+  }
+
+  async getWorkDoneLines(query: DynamicsQueryDto) {
+    return this.queryEntity('WDApprovedLines', query);
+  }
+
+  async getProjectContractLines(query: DynamicsQueryDto) {
+    return this.queryEntity('ProjectContractLines', query);
+  }
+
+  async getTIContractLineItems(query: DynamicsQueryDto) {
+    return this.queryEntity('TIContractLineItemsEntity', query);
+  }
+
+  async getProjectBudgetLines(query: DynamicsQueryDto) {
+    return this.queryEntity('ProjBudgetLines', query);
+  }
+
+  async getProjects(query: DynamicsQueryDto) {
+    return this.queryEntity('Projects', query);
+  }
+
+  /** Employees: default $top=1000 when not provided to avoid unbounded D365 responses. */
+  async getEmployees(query: DynamicsQueryDto) {
+    return this.queryEntity('Employees', query, {
+      defaultTop: query.$top ?? 1000,
+    });
   }
 }

@@ -40,7 +40,15 @@ export class DynamicsHttpService {
     private readonly authService: DynamicsAuthService,
   ) {
     this.baseUrl = this.configService.get<string>('d365.baseUrl')!;
-    this.timeout = this.configService.get<number>('d365.timeout', 30000);
+    // Coerce to number; use 90s default if unset (set D365_TIMEOUT=90000 in .env if Employees/timeouts occur)
+    const rawTimeout = this.configService.get<number | string>(
+      'd365.timeout',
+      90000,
+    );
+    this.timeout =
+      typeof rawTimeout === 'number'
+        ? rawTimeout
+        : parseInt(String(rawTimeout), 10) || 90000;
     this.retryAttempts = this.configService.get<number>(
       'http.retryAttempts',
       3,
@@ -59,6 +67,8 @@ export class DynamicsHttpService {
         .get<ODataResponse<ODataEntitySet>>(url, {
           headers: {
             Authorization: `Bearer ${token}`,
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
           },
           timeout: this.timeout,
         })
@@ -113,6 +123,8 @@ export class DynamicsHttpService {
         .get<ODataResponse>(url, {
           headers: {
             Authorization: `Bearer ${token}`,
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
           },
           params,
           timeout: this.timeout,
@@ -162,6 +174,8 @@ export class DynamicsHttpService {
         .get<Record<string, unknown>>(url, {
           headers: {
             Authorization: `Bearer ${token}`,
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
           },
           params,
           timeout: this.timeout,

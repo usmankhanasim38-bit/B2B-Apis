@@ -115,8 +115,8 @@ export class AuthService {
     this.logger.log(`User logged in successfully: ${email}`);
 
     // Remove password from response
-
-    const { password, ...userWithoutPassword } = user;
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { password: _, ...userWithoutPassword } = user;
 
     return {
       accessToken,
@@ -307,7 +307,8 @@ export class AuthService {
       return null;
     }
 
-    const { password, ...result } = user;
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { password: userPassword, ...result } = user;
     return result;
   }
 }
