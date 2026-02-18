@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma';
 import { AuditLogQueryDto } from './dto';
 
@@ -26,7 +27,7 @@ export class AuditService {
           action: data.action,
           resource: data.resource,
           resourceId: data.resourceId,
-          metadata: data.metadata ?? {},
+          metadata: (data.metadata ?? {}) as Prisma.InputJsonValue,
           ipAddress: data.ipAddress,
           userAgent: data.userAgent,
         },

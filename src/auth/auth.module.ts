@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
+import type ms from 'ms';
 import { PassportModule } from '@nestjs/passport';
 import { APP_GUARD } from '@nestjs/core';
 import { AuthService } from './auth.service';
@@ -23,7 +24,7 @@ import { AuditModule } from '../audit/audit.module';
         return {
           secret: configService.get<string>('jwt.secret')!,
           signOptions: {
-            expiresIn: expiresIn as string | number,
+            expiresIn: expiresIn as ms.StringValue | number,
           },
         };
       },

@@ -1,6 +1,7 @@
 import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
+import type ms from 'ms';
 import { PrismaService } from '../prisma';
 import { User } from '@prisma/client';
 
@@ -43,7 +44,7 @@ export class TokenService {
 
     return this.jwtService.sign(payload, {
       secret: this.jwtSecret,
-      expiresIn: this.jwtExpiresIn as string | number,
+      expiresIn: this.jwtExpiresIn as ms.StringValue | number,
     });
   }
 
@@ -61,7 +62,7 @@ export class TokenService {
 
     const refreshToken = this.jwtService.sign(payload, {
       secret: this.jwtRefreshSecret,
-      expiresIn: this.jwtRefreshExpiresIn as string | number,
+      expiresIn: this.jwtRefreshExpiresIn as ms.StringValue | number,
     });
 
     // Calculate expiration date
