@@ -79,6 +79,20 @@ export class DynamicsController {
   async getProjectBudgetLines(@Query() query: DynamicsQueryDto) {
     return this.dynamicsService.getProjectBudgetLines(query);
   }
+  @Get('entities/projects/:projectId')
+  @ApiOperation({
+    summary: 'Get a single project by ProjectID',
+    description:
+      'Retrieves complete project object by ProjectID. Optionally specify dataAreaId (defaults to ps).',
+  })
+  @ApiOkResponse({ description: 'Complete project record' })
+  @ApiNotFoundResponse({ description: 'Project not found' })
+  async getProjectById(
+    @Param('projectId') projectId: string,
+    @Query('dataAreaId') dataAreaId?: string,
+  ): Promise<Record<string, unknown>> {
+    return this.dynamicsService.getProjectById(projectId, dataAreaId);
+  }
 
   @Get('entities/projects')
   @ApiOperation({ summary: 'Get Projects (Projects entity)' })

@@ -92,6 +92,20 @@ export class DynamicsService {
   async getProjects(query: DynamicsQueryDto) {
     return this.queryEntity('Projects', query);
   }
+  async getProjectById(
+    projectId: string,
+    dataAreaId: string = 'ps',
+  ): Promise<Record<string, unknown>> {
+    this.logger.debug(
+      `Fetching project: ${projectId} from dataAreaId: ${dataAreaId}`,
+    );
+
+    // Dynamics 365 F&O Projects entity uses composite key: ProjectID + dataAreaId
+    // Both are required to uniquely identify a project
+    const recordId = `ProjectID='${projectId}',dataAreaId='${dataAreaId}'`;
+
+    return this.dynamicsHttpService.getEntityRecord('Projects', recordId);
+  }
 
   /** Employees: default $top=1000 when not provided to avoid unbounded D365 responses. */
   async getEmployees(query: DynamicsQueryDto) {

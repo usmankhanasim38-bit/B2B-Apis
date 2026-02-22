@@ -42,4 +42,11 @@ export default () => ({
     ),
     timeout: parseInt(process.env.D365_TIMEOUT || '90000', 10), // 90s default; D365 F&O/sandbox can be slow
   },
+
+  redis: {
+    host: process.env.REDIS_HOST || 'localhost',
+    port: parseInt(process.env.REDIS_PORT || '6379', 10),
+    password: process.env.REDIS_PASSWORD,
+    db: parseInt(process.env.REDIS_DB || '0', 10),
+  },
 });

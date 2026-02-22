@@ -98,6 +98,8 @@ model RolePermission {
   @@map("role_permissions")
 }
 
+
+
 model RefreshToken {
   id           String   @id @default(cuid())
   userId       String
@@ -152,4 +154,47 @@ model AuditLog {
   @@index([resource])
   @@index([createdAt])
   @@map("audit_logs")
+}
+
+model Project {
+  id            String   @id @default(cuid())
+  Projectname   String
+  description   String?
+  status        Boolean  @default(true)
+  startDate     DateTime?
+  endDate       DateTime?
+  D365ProjectId String?
+  projectType   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  DataAreaId    String?
+
+  @@index([Projectname])
+  @@index([status])
+  @@index([D365ProjectId])
+  @@index([DataAreaId])
+  @@map("projects")
+}
+
+model ProjectSyncJob {
+  id           String    @id @default(cuid())
+  jobId        String    @unique
+  projectId    String
+  dataAreaId   String
+  status       String    // WAITING, ACTIVE, COMPLETED, FAILED
+  progress     Int       @default(0)
+  attempts     Int       @default(0)
+  errorMessage String?
+  startedAt    DateTime?
+  completedAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([jobId])
+  @@index([projectId])
+  @@index([dataAreaId])
+  @@index([status])
+  @@index([createdAt])
+  @@index([projectId, dataAreaId])
+  @@map("project_sync_jobs")
 }

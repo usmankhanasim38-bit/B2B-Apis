@@ -16,6 +16,7 @@ import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { RolesModule } from './roles/roles.module';
 import { PermissionsModule } from './permissions/permissions.module';
+import { ProjectsModule } from './projects/projects.module';
 
 @Module({
   imports: [
@@ -56,6 +57,7 @@ import { PermissionsModule } from './permissions/permissions.module';
     PermissionsModule,
     HealthModule,
     DynamicsModule,
+    ProjectsModule,
   ],
   controllers: [AppController],
   providers: [
