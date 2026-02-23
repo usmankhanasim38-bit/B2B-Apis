@@ -13,6 +13,14 @@ async function bootstrap() {
 
   const configService = app.get(ConfigService);
 
+  // Enable CORS for frontend
+  app.enableCors({
+    origin: configService.get<string[]>('corsOrigins'),
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'Accept'],
+  });
+
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,

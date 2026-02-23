@@ -5,6 +5,7 @@ import {
   BadRequestException,
   NotFoundException,
 } from '@nestjs/common';
+import { User } from '@prisma/client';
 import { PrismaService } from '../prisma';
 import { AuditService } from '../audit/audit.service';
 import { PasswordService } from './password.service';
@@ -15,6 +16,7 @@ import {
   ChangePasswordDto,
   AuthResponseDto,
 } from './dto';
+import { UserWithPermissions } from '../casl/casl-ability.factory';
 
 @Injectable()
 export class AuthService {
@@ -26,6 +28,30 @@ export class AuthService {
     private readonly tokenService: TokenService,
     private readonly auditService: AuditService,
   ) {}
+
+  /**
+   * Transform user data to include formatted permissions as 'resource::action' strings
+   */
+  private formatUserResponse(user: UserWithPermissions) {
+    // Extract only the permission strings (not descriptions, categories, etc.)
+    const permissions = user.role.permissions
+      .filter((rp) => rp.permission.isActive)
+      .map((rp) => `${rp.permission.resource}::${rp.permission.action}`);
+
+    // Return user with formatted permissions and minimal role data
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { password: _password, role, ...userWithoutPassword } = user;
+
+    return {
+      ...userWithoutPassword,
+      permissions, // Array of 'resource::action' strings
+      role: {
+        id: role.id,
+        name: role.name,
+        slug: role.slug,
+      },
+    };
+  }
 
   async login(
     loginDto: LoginDto,
@@ -114,15 +140,14 @@ export class AuthService {
 
     this.logger.log(`User logged in successfully: ${email}`);
 
-    // Remove password from response
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { password: _, ...userWithoutPassword } = user;
+    // Format user response with permissions as 'resource::action' strings
+    const formattedUser = this.formatUserResponse(user);
 
     return {
       accessToken,
       refreshToken,
       expiresIn: this.tokenService.getAccessTokenExpirySeconds(),
-      user: userWithoutPassword,
+      user: formattedUser,
     };
   }
 
@@ -134,7 +159,28 @@ export class AuthService {
     const { refreshToken } = refreshTokenDto;
 
     // Validate refresh token
-    const user = await this.tokenService.validateRefreshToken(refreshToken);
+    const tokenUser =
+      await this.tokenService.validateRefreshToken(refreshToken);
+
+    // Fetch full user with role and permissions
+    const user = await this.prisma.user.findUnique({
+      where: { id: tokenUser.id },
+      include: {
+        role: {
+          include: {
+            permissions: {
+              include: {
+                permission: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!user) {
+      throw new UnauthorizedException('User not found');
+    }
 
     // Revoke old refresh token (token rotation)
     await this.tokenService.revokeRefreshToken(refreshToken);
@@ -157,14 +203,14 @@ export class AuthService {
 
     this.logger.log(`Tokens refreshed for user: ${user.email}`);
 
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { password, ...userWithoutPassword } = user;
+    // Format user response with permissions as 'resource::action' strings
+    const formattedUser = this.formatUserResponse(user);
 
     return {
       accessToken: newAccessToken,
       refreshToken: newRefreshToken,
       expiresIn: this.tokenService.getAccessTokenExpirySeconds(),
-      user: userWithoutPassword,
+      user: formattedUser,
     };
   }
 
@@ -280,12 +326,14 @@ export class AuthService {
       throw new NotFoundException('User not found');
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { password, ...userWithoutPassword } = user;
-    return userWithoutPassword;
+    // Format user response with permissions as 'resource::action' strings
+    return this.formatUserResponse(user);
   }
 
-  async validateUser(email: string, password: string) {
+  async validateUser(
+    email: string,
+    password: string,
+  ): Promise<Omit<User, 'password'> | null> {
     const user = await this.prisma.user.findUnique({
       where: { email },
     });
@@ -308,7 +356,7 @@ export class AuthService {
     }
 
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { password: userPassword, ...result } = user;
+    const { password: _userPassword, ...result } = user;
     return result;
   }
 }
