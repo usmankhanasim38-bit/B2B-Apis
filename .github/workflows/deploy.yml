@@ -1,7 +1,9 @@
 name: Deploy Backend to AWS ECS
 
 # This workflow builds, tests, and deploys the NestJS backend to AWS ECS Fargate.
-# Only UAT and prod environments: uat branch → UAT, prod branch → prod.
+# UAT and prod use the same pipeline: uat branch → UAT, prod branch → prod.
+# Setup is identical for both: create GitHub Environment (uat / prod), add AWS_ACCESS_KEY_ID
+# and AWS_SECRET_ACCESS_KEY to each. See tanseeq-infra/docs/12_github_actions_deploy.md.
 # Dev branch has no deployment; use the "CI" workflow for build/lint/test only.
 
 on:
@@ -106,7 +108,7 @@ jobs:
       - name: Verify AWS credentials are configured
         run: |
           if [ -z "${{ secrets.AWS_ACCESS_KEY_ID }}" ] || [ -z "${{ secrets.AWS_SECRET_ACCESS_KEY }}" ]; then
-            echo "::error::AWS credentials are missing. Add AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY as repository secrets or as Environment secrets for the '${{ needs.setup.outputs.environment }}' environment. See tanseeq-infra/docs/03_uat_deployment_guide.md Phase 5."
+            echo "::error::AWS credentials are missing. Add AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY as Environment secrets for '${{ needs.setup.outputs.environment }}' (or repository secrets). See tanseeq-infra/docs/12_github_actions_deploy.md and Phase 5 in 03_uat_deployment_guide.md (UAT) or 04_prod_deployment_guide.md (prod)."
             exit 1
           fi
 
@@ -177,7 +179,7 @@ jobs:
       - name: Verify AWS credentials are configured
         run: |
           if [ -z "${{ secrets.AWS_ACCESS_KEY_ID }}" ] || [ -z "${{ secrets.AWS_SECRET_ACCESS_KEY }}" ]; then
-            echo "::error::AWS credentials are missing. Add AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY."
+            echo "::error::AWS credentials are missing. Add AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY as Environment secrets for '${{ needs.setup.outputs.environment }}'. See tanseeq-infra/docs/12_github_actions_deploy.md."
             exit 1
           fi
 
@@ -284,7 +286,7 @@ jobs:
       - name: Verify AWS credentials are configured
         run: |
           if [ -z "${{ secrets.AWS_ACCESS_KEY_ID }}" ] || [ -z "${{ secrets.AWS_SECRET_ACCESS_KEY }}" ]; then
-            echo "::error::AWS credentials are missing. Add AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY as repository or Environment secrets for '${{ needs.setup.outputs.environment }}'. See tanseeq-infra/docs/03_uat_deployment_guide.md Phase 5."
+            echo "::error::AWS credentials are missing. Add AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY as Environment secrets for '${{ needs.setup.outputs.environment }}' (or repository secrets). See tanseeq-infra/docs/12_github_actions_deploy.md."
             exit 1
           fi
 
