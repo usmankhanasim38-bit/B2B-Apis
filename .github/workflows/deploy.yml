@@ -103,6 +103,13 @@ jobs:
         env:
           NODE_ENV: test
 
+      - name: Verify AWS credentials are configured
+        run: |
+          if [ -z "${{ secrets.AWS_ACCESS_KEY_ID }}" ] || [ -z "${{ secrets.AWS_SECRET_ACCESS_KEY }}" ]; then
+            echo "::error::AWS credentials are missing. Add AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY as repository secrets or as Environment secrets for the '${{ needs.setup.outputs.environment }}' environment. See tanseeq-infra/docs/03_uat_deployment_guide.md Phase 5."
+            exit 1
+          fi
+
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -218,6 +225,13 @@ jobs:
     environment: ${{ needs.setup.outputs.environment }}
     
     steps:
+      - name: Verify AWS credentials are configured
+        run: |
+          if [ -z "${{ secrets.AWS_ACCESS_KEY_ID }}" ] || [ -z "${{ secrets.AWS_SECRET_ACCESS_KEY }}" ]; then
+            echo "::error::AWS credentials are missing. Add AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY as repository or Environment secrets for '${{ needs.setup.outputs.environment }}'. See tanseeq-infra/docs/03_uat_deployment_guide.md Phase 5."
+            exit 1
+          fi
+
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
