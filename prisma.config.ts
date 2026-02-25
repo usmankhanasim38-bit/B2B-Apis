@@ -3,9 +3,15 @@
 import * as dotenv from 'dotenv';
 import { defineConfig } from 'prisma/config';
 
-// Load environment variables from the correct env file based on NODE_ENV
+// Load environment variables from the correct env file based on NODE_ENV (only if file exists)
+import { existsSync } from 'fs';
+import { resolve } from 'path';
+
 const envFile = `${process.env.NODE_ENV || 'development'}.env`;
-dotenv.config({ path: envFile });
+const envPath = resolve(process.cwd(), envFile);
+if (existsSync(envPath)) {
+  dotenv.config({ path: envPath });
+}
 
 export default defineConfig({
   schema: 'prisma/schema.prisma',
@@ -14,6 +20,6 @@ export default defineConfig({
     seed: 'ts-node prisma/seed.ts',
   },
   datasource: {
-    url: process.env['DATABASE_URL'],
+    url: process.env['DATABASE_URL'] ?? 'file:./dev.db',
   },
 });
