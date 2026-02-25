@@ -170,11 +170,11 @@ Location: `.github/workflows/deploy.yml`
 
 ### Branch → Environment Mapping
 
-| Branch    | Environment | Triggers On             |
-|-----------|-------------|-------------------------|
-| `develop` | dev         | Push to develop         |
-| `uat`     | uat         | Push to uat             |
-| `main`    | prod        | Push to main (⚠️ infra must exist) |
+| Branch | Environment | Triggers On |
+|--------|-------------|-------------|
+| `dev`  | —           | CI only (lint, test, build — no deployment) |
+| `uat`  | uat         | Push to uat → deploy to UAT |
+| `prod` | prod        | Push to prod → deploy to prod (⚠️ infra must exist) |
 
 ### Pipeline Stages
 
@@ -204,7 +204,7 @@ AWS_SECRET_ACCESS_KEY      # AWS secret key for deployment
                         │
                         ▼
 ┌─────────────────────────────────────────────────────────┐
-│  Step 1: Determine Environment (dev/uat/prod)          │
+│  Step 1: Determine Environment (uat or prod only)      │
 └───────────────────────┬─────────────────────────────────┘
                         │
                         ▼
@@ -242,18 +242,15 @@ AWS_SECRET_ACCESS_KEY      # AWS secret key for deployment
 ### Triggering Deployment
 
 **Automatic:**
-```bash
-git checkout develop
-git add .
-git commit -m "feat: add new feature"
-git push origin develop  # Triggers dev deployment
-```
+- Push to `uat` → deploys to UAT.
+- Push to `prod` → deploys to prod.
+- Push to `dev` → runs CI only (lint, test, build); no deployment.
 
 **Manual:**
 1. Go to GitHub Actions tab
 2. Select "Deploy Backend to AWS ECS"
 3. Click "Run workflow"
-4. Choose environment (dev/uat/prod)
+4. Choose environment (uat or prod)
 
 ## ⚙️ Environment Configuration
 
@@ -276,7 +273,7 @@ The application uses environment variables for configuration:
 - Environment from `.env` file
 - Debug logging enabled
 
-**Dev/UAT/Prod (AWS):**
+**UAT/Prod (AWS):**
 - Database credentials from AWS Secrets Manager
 - Environment variables from ECS task definition
 - Secrets injected at runtime (not in image)
@@ -353,28 +350,24 @@ DATABASE_URL="postgresql://..." npx prisma migrate deploy
 
 ## 🌐 Deployment
 
-### Deploying to Dev
+### Dev branch (CI only — no deployment)
+
+Push to `dev` runs the CI workflow (lint, test, build) only. The backend API is not deployed for dev; use local Docker Compose for development.
 
 ```bash
-git checkout develop
+git checkout dev
 git pull
 # Make your changes
 git add .
 git commit -m "feat: your feature"
-git push origin develop
+git push origin dev  # Triggers CI only
 ```
-
-GitHub Actions will automatically:
-1. Build and test the code
-2. Push Docker image to ECR
-3. Run database migrations
-4. Deploy to ECS dev environment
 
 ### Deploying to UAT
 
 ```bash
 git checkout uat
-git merge develop  # Or cherry-pick specific commits
+git merge dev  # Or cherry-pick specific commits
 git push origin uat
 ```
 
@@ -382,23 +375,24 @@ git push origin uat
 
 ⚠️ **Prerequisites:**
 - Production infrastructure must be created (see `tanseeq-infra/README.md`)
-- `main` branch protection rules should be enabled
+- `prod` branch protection rules should be enabled
 
 ```bash
-git checkout main
+git checkout prod
 git merge uat  # Only after UAT approval
-git push origin main
+git push origin prod
 ```
 
 ### Deployment Verification
 
-After deployment completes:
+After deployment completes (UAT or prod):
 
 1. **Check ECS service:**
    ```bash
    aws ecs describe-services \
-     --cluster tanseeq-cluster-dev \
-     --services tanseeq-api-dev
+     --cluster tanseeq-cluster-uat \
+     --services tanseeq-api-uat
+   # Or for prod: tanseeq-cluster-prod / tanseeq-api-prod
    ```
 
 2. **Check health endpoint:**
@@ -408,7 +402,8 @@ After deployment completes:
 
 3. **View logs:**
    ```bash
-   aws logs tail /ecs/tanseeq-api-dev --follow
+   aws logs tail /ecs/tanseeq-api-uat --follow
+   # Or for prod: /ecs/tanseeq-api-prod
    ```
 
 ## 🔧 Troubleshooting
@@ -504,21 +499,21 @@ Response:
 
 When production infrastructure is created:
 
-1. **Ensure `main` branch exists:**
+1. **Ensure `prod` branch exists:**
    ```bash
-   git checkout -b main
-   git push origin main
+   git checkout -b prod
+   git push origin prod
    ```
 
-2. **Set up branch protection rules** in GitHub
+2. **Set up branch protection rules** in GitHub for `prod` (and optionally `uat`)
 
 3. **Deploy infrastructure** (see `tanseeq-infra/README.md`)
 
 4. **First production deployment:**
    ```bash
-   git checkout main
+   git checkout prod
    git merge uat
-   git push origin main  # Triggers production deployment
+   git push origin prod  # Triggers production deployment
    ```
 
 ## 📞 Support

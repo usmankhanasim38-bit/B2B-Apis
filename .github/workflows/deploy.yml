@@ -1,14 +1,14 @@
 name: Deploy Backend to AWS ECS
 
-# This workflow builds, tests, and deploys the NestJS backend to AWS ECS Fargate
-# It triggers on pushes to develop (dev), uat, and main (prod) branches
+# This workflow builds, tests, and deploys the NestJS backend to AWS ECS Fargate.
+# Only UAT and prod environments: uat branch → UAT, prod branch → prod.
+# Dev branch has no deployment; use the "CI" workflow for build/lint/test only.
 
 on:
   push:
     branches:
-      - develop  # Deploys to dev environment
-      - uat      # Deploys to uat environment
-      - main     # Deploys to prod environment (infrastructure must be created first)
+      - uat   # Deploys to UAT environment
+      - prod  # Deploys to prod environment
     paths:
       - 'src/**'
       - 'prisma/**'
@@ -16,7 +16,6 @@ on:
       - 'Dockerfile'
       - '.github/workflows/deploy.yml'
 
-  # Allow manual workflow dispatch for reruns
   workflow_dispatch:
     inputs:
       environment:
@@ -24,7 +23,6 @@ on:
         required: true
         type: choice
         options:
-          - dev
           - uat
           - prod
 
@@ -50,19 +48,16 @@ jobs:
           if [ "${{ github.event_name }}" == "workflow_dispatch" ]; then
             ENV="${{ inputs.environment }}"
           else
-            # Map branch to environment
+            # Map branch to environment (uat and prod only; dev has no deployment)
             case "${{ github.ref_name }}" in
-              develop)
-                ENV="dev"
-                ;;
               uat)
                 ENV="uat"
                 ;;
-              main)
+              prod)
                 ENV="prod"
                 ;;
               *)
-                echo "Error: Unknown branch ${{ github.ref_name }}"
+                echo "Error: Deploy workflow only runs on uat or prod. Branch was: ${{ github.ref_name }}"
                 exit 1
                 ;;
             esac
@@ -163,10 +158,14 @@ jobs:
           echo "Latest tag: ${{ steps.meta.outputs.latest }}"
 
   # Job 3: Run database migrations
+  # Note: For UAT/prod, RDS is in a private subnet. GitHub-hosted runners cannot reach it.
+  # Run migrations via ECS one-off task or from a machine with VPC access (see tanseeq-infra/docs/03_uat_deployment_guide.md).
+  # This job is skipped for 'uat' so the pipeline can succeed; run migrations separately for UAT.
   migrate:
     name: Run Database Migrations
     runs-on: ubuntu-latest
     needs: [setup, build]
+    if: needs.setup.outputs.environment != 'uat'
     environment: ${{ needs.setup.outputs.environment }}
     
     steps:
@@ -215,6 +214,7 @@ jobs:
     name: Deploy to ECS
     runs-on: ubuntu-latest
     needs: [setup, build, migrate]
+    if: always() && (needs.migrate.result == 'success' || needs.migrate.result == 'skipped')
     environment: ${{ needs.setup.outputs.environment }}
     
     steps:
