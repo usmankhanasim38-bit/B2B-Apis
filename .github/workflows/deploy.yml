@@ -130,7 +130,7 @@ jobs:
       - name: Build Docker image
         id: build
         run: |
-          docker build \
+          docker build --platform linux/amd64 \
             -t ${{ steps.meta.outputs.tags }} \
             -t ${{ steps.meta.outputs.latest }} \
             -f Dockerfile .

@@ -1,8 +1,9 @@
 # Multi-stage Dockerfile for NestJS API
 # Optimized for production with minimal image size
+# Platform linux/amd64 required for AWS Fargate (avoids "exec format error" on ARM-built images)
 
 # Stage 1: Dependencies
-FROM node:20-alpine AS deps
+FROM --platform=linux/amd64 node:20-alpine AS deps
 WORKDIR /app
 
 # Install build dependencies for native modules
@@ -12,12 +13,12 @@ RUN apk add --no-cache python3 make g++ libc6-compat
 COPY package*.json ./
 COPY prisma ./prisma/
 
-# Install dependencies
-RUN npm ci --only=production && \
+# Install dependencies (ignore-scripts skips prepare/husky; not needed in container)
+RUN npm ci --omit=dev --ignore-scripts && \
     npm cache clean --force
 
 # Stage 2: Build
-FROM node:20-alpine AS builder
+FROM --platform=linux/amd64 node:20-alpine AS builder
 WORKDIR /app
 
 # Install build dependencies
@@ -40,7 +41,7 @@ RUN npx prisma generate
 RUN npm run build
 
 # Stage 3: Runner
-FROM node:20-alpine AS runner
+FROM --platform=linux/amd64 node:20-alpine AS runner
 WORKDIR /app
 
 # Install curl for health checks
@@ -72,4 +73,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
 # Start the application
 # Note: Prisma migrations should be run separately in CI/CD pipeline
 # before deploying new containers
-CMD ["node", "dist/main"]
+CMD ["node", "dist/src/main.js"]
