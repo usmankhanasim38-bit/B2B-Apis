@@ -155,6 +155,8 @@ model AuditLog {
   @@index([createdAt])
   @@map("audit_logs")
 }
+<<<<<<< Updated upstream
+=======
 
 model Project {
   id            String   @id @default(cuid())
@@ -174,6 +176,46 @@ model Project {
   @@index([D365ProjectId])
   @@index([DataAreaId])
   @@map("projects")
+  activities Activity[]
+}
+
+
+model Activity {
+  id                String   @id @default(cuid())
+
+  projectId         String
+  project           Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  // Dynamics fields
+  taskId            String?
+  taskElementId     String   @unique
+  parentTaskId      String?  // ParentTaskElementId from D365
+  outlineLevel      Int?
+  displaySequence   Int?
+  name              String
+  status            String?
+  timeType          String?
+  refRecId          BigInt?
+
+  // Optional business fields (BOQ / Budget etc)
+  unit              String?
+  quantity          Float?
+  BOQunitRate          Float?
+  BOQamount            Float?
+  BOQbudgetamount            Float?
+
+  // Self relation (Hierarchy)
+  parentId          String?
+  parent            Activity?  @relation("ActivityHierarchy", fields: [parentId], references: [id])
+  children          Activity[] @relation("ActivityHierarchy")
+
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([projectId])
+  @@index([taskElementId])
+  @@index([parentTaskId])
+  @@map("activities")
 }
 
 model ProjectSyncJob {
@@ -198,3 +240,9 @@ model ProjectSyncJob {
   @@index([projectId, dataAreaId])
   @@map("project_sync_jobs")
 }
+
+
+
+
+
+>>>>>>> Stashed changes

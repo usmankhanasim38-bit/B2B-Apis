@@ -8,7 +8,12 @@ import {
   HttpStatus,
   Query,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiOkResponse,
+} from '@nestjs/swagger';
 import { ProjectsService } from './projects.service';
 import {
   SyncProjectDto,
@@ -16,6 +21,8 @@ import {
   JobStatusResponseDto,
   JobListQueryDto,
 } from './dto';
+import { DynamicsEntityResponseDto, DynamicsQueryDto } from '../dynamics/dto';
+import { ActivityTreeNodeDto } from './dto/activity-tree.dto';
 import { Public } from '../auth/decorators';
 
 @ApiTags('Projects')
@@ -99,6 +106,47 @@ export class ProjectsController {
   })
   async findAll(): Promise<ProjectResponseDto[]> {
     return this.projectsService.findAll();
+  }
+
+  @Get(':projectId/tasks')
+  @Public()
+  @ApiOperation({
+    summary: 'Get tasks & subtasks for a project (from Dynamics 365)',
+    description:
+      'Fetches TIProjectPlans from D365 with ProjId filter and supports standard OData options ($top, $skip, $orderby, $count, additional $filter).',
+  })
+  @ApiOkResponse({
+    description: 'Tasks/subtasks fetched successfully from Dynamics 365',
+    type: DynamicsEntityResponseDto,
+  })
+  async getProjectTasks(
+    @Param('projectId') projectId: string,
+    @Query() query: DynamicsQueryDto,
+  ): Promise<DynamicsEntityResponseDto> {
+    const result = await this.projectsService.getProjectPlanTasks(
+      projectId,
+      query,
+    );
+    return result;
+  }
+
+  @Get(':projectId/activity-tree')
+  @Public()
+  @ApiOperation({
+    summary: 'Get local task & subtask hierarchy for a project',
+    description:
+      'Returns the hierarchical Activity tree from the local database for the given D365 ProjectID after sync.',
+  })
+  @ApiOkResponse({
+    description: 'Activity hierarchy returned successfully',
+    type: [ActivityTreeNodeDto],
+  })
+  async getProjectActivityTree(
+    @Param('projectId') projectId: string,
+  ): Promise<ActivityTreeNodeDto[]> {
+    const result =
+      await this.projectsService.getActivityTreeByD365ProjectId(projectId);
+    return result;
   }
 
   @Get(':id')
