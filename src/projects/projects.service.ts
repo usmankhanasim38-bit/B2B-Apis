@@ -9,6 +9,12 @@ import {
   ProjectSyncJobData,
 } from './queue/queue.constants';
 import { DynamicsEntityResponseDto, DynamicsQueryDto } from '../dynamics/dto';
+import {
+  SyncResponseDto,
+  ProjectResponseDto,
+  JobStatusResponseDto,
+  JobListQueryDto,
+} from './dto';
 import { ProjectD365Mapper, ActivityD365Mapper } from './mappers';
 
 @Injectable()
@@ -278,7 +284,9 @@ export class ProjectsService {
     projectId: string,
     dataAreaId: string,
   ): Promise<{ count: number }> {
-    // Find local project to link activities
+    const activityClient = (this.prisma as any).activity;
+
+    // 1️⃣ Find local project
     const localProject = await this.prisma.project.findFirst({
       where: {
         D365ProjectId: projectId,
@@ -293,6 +301,7 @@ export class ProjectsService {
       return { count: 0 };
     }
 
+    // 2️⃣ Fetch from D365
     const safeProjectId = projectId.replace(/'/g, "''");
     const odata = await this.dynamicsService.queryEntity('TIProjectPlans', {
       $filter: `ProjId eq '${safeProjectId}'`,
@@ -302,16 +311,17 @@ export class ProjectsService {
     const rows = odata.value as any[];
     if (!rows.length) {
       this.logger.log(
-        `No TIProjectPlans records found for project ${projectId} (dataAreaId=${dataAreaId})`,
+        `No TIProjectPlans records found for project ${projectId}`,
       );
       return { count: 0 };
     }
 
-    // First pass: upsert all activities by taskElementId
-    const activityClient = (this.prisma as any).activity;
+    this.logger.log(`D365 returned ${rows.length} activities`);
+
+    // 3️⃣ Split into upserts
     const activityUpserts = rows.map((row) => {
       const mapped = ActivityD365Mapper.toLocalActivityData(
-        row as any,
+        row,
         localProject.id,
       );
       return activityClient.upsert({
@@ -321,29 +331,33 @@ export class ProjectsService {
       });
     });
 
-    const activities = await this.prisma.$transaction(
-      activityUpserts as any[],
-    );
+    // 4️⃣ Execute all upserts without massive transaction
+    const activities = await Promise.all(activityUpserts);
 
-    // Second pass: wire parentId using taskId / parentTaskId within this project
+    // 5️⃣ Parent linking (second pass)
     const allForProject = (await activityClient.findMany({
       where: { projectId: localProject.id },
+      select: { id: true, taskId: true, parentTaskId: true, parentId: true },
     })) as {
       id: string;
       taskId: string | null;
       parentTaskId: string | null;
       parentId: string | null;
     }[];
+
     const byTaskId = new Map<string, string>();
     for (const act of allForProject) {
       if (act.taskId) byTaskId.set(act.taskId, act.id);
     }
 
-    const parentUpdates: any[] = [];
+    // ✅ Correctly typed array of Promises
+    const parentUpdates: Promise<any>[] = [];
+
     for (const act of allForProject) {
       if (!act.parentTaskId) continue;
       const parentId = byTaskId.get(act.parentTaskId);
       if (!parentId || parentId === act.parentId) continue;
+
       parentUpdates.push(
         activityClient.update({
           where: { id: act.id },
@@ -352,17 +366,18 @@ export class ProjectsService {
       );
     }
 
+    // 6️⃣ Execute parent updates in parallel
     if (parentUpdates.length) {
-      await this.prisma.$transaction(parentUpdates as any[]);
+      await Promise.all(parentUpdates);
+      this.logger.log(`Updated ${parentUpdates.length} parent relations`);
     }
 
     this.logger.log(
-      `Synced ${activities.length} activities for project ${projectId} (dataAreaId=${dataAreaId})`,
+      `Synced ${activities.length} activities for project ${projectId}`,
     );
 
     return { count: activities.length };
   }
-
   /**
    * Return local activity hierarchy (tasks & subtasks) for a given D365 ProjectID.
    */
@@ -427,5 +442,33 @@ export class ProjectsService {
     }
 
     return roots;
+  }
+  async getProjectMainTasks(projectId: string): Promise<any[]> {
+    const project = await this.prisma.project.findFirst({
+      where: { D365ProjectId: projectId },
+    });
+    if (!project) return [];
+    const activityClient = (this.prisma as any).activity;
+    return activityClient.findMany({
+      where: {
+        projectId: project.id,
+        outlineLevel: 1,
+      },
+      orderBy: [{ displaySequence: 'asc' }],
+    });
+  }
+
+  /**
+   * Fetch only subtasks (outlineLevel > 1, parentId = mainTaskId) from local database.
+   */
+  async getProjectSubtasksByMainTaskId(mainTaskId: string): Promise<any[]> {
+    const activityClient = (this.prisma as any).activity;
+    return activityClient.findMany({
+      where: {
+        outlineLevel: { gt: 1 },
+        parentId: mainTaskId,
+      },
+      orderBy: [{ outlineLevel: 'asc' }, { displaySequence: 'asc' }],
+    });
   }
 }

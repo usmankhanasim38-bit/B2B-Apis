@@ -166,4 +166,35 @@ export class ProjectsController {
   async findOne(@Param('id') id: string): Promise<ProjectResponseDto> {
     return this.projectsService.findOne(id);
   }
+    @Get(':projectId/main-tasks')
+    @Public()
+    @ApiOperation({
+      summary: 'Get main tasks for a project (local database)',
+      description: 'Fetches only main tasks (outlineLevel = 1) from local activity table for the given projectId.',
+    })
+    @ApiOkResponse({
+      description: 'Main tasks fetched successfully from local database',
+      type: [Object],
+    })
+    async getProjectMainTasks(
+      @Param('projectId') projectId: string,
+    ): Promise<any[]> {
+      return this.projectsService.getProjectMainTasks(projectId);
+    }
+
+    @Get('main-tasks/:mainTaskId/subtasks')
+    @Public()
+    @ApiOperation({
+      summary: 'Get subtasks for a main task (local database)',
+      description: 'Fetches only subtasks (outlineLevel > 1, parentId = mainTaskId) from local activity table for the given mainTaskId.',
+    })
+    @ApiOkResponse({
+      description: 'Subtasks fetched successfully from local database',
+      type: [Object],
+    })
+    async getProjectSubtasks(
+      @Param('mainTaskId') mainTaskId: string,
+    ): Promise<any[]> {
+      return this.projectsService.getProjectSubtasksByMainTaskId(mainTaskId);
+    }
 }
