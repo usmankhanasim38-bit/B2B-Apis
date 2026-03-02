@@ -157,16 +157,16 @@ model AuditLog {
 }
 model Project {
   id            String   @id @default(cuid())
-  Projectname   String
+  projectName   String
   description   String?
-  status        Boolean  @default(true)
+  status        String?
   startDate     DateTime?
   endDate       DateTime?
-  D365ProjectId String?
+  d365ProjectId String?
   projectType   String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
-  DataAreaId    String?
+  dataAreaId    String?
 
   // Location fields
   location          String?    // e.g., "Downtown Dubai"
@@ -174,10 +174,10 @@ model Project {
   locationFullAddress   String?    // Full address from D365
   customerAccount   String?    // Store for reference
 
-  @@index([Projectname])
+  @@index([projectName])
   @@index([status])
-  @@index([D365ProjectId])
-  @@index([DataAreaId])
+  @@index([d365ProjectId])
+  @@index([dataAreaId])
   @@index([location])
   @@index([customerAccount])
   @@map("projects")
