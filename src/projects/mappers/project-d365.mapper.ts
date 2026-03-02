@@ -22,6 +22,11 @@ export interface LocalProjectData {
   D365ProjectId: string;
   projectType: string | null;
   DataAreaId: string;
+  // Location fields
+  location?: string | null;
+  locationCity?: string | null;
+  locationFullAddress?: string | null;
+  customerAccount?: string | null;
 }
 export class ProjectD365Mapper {
   static toLocalProject(

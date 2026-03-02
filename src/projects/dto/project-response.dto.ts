@@ -33,4 +33,16 @@ export class ProjectResponseDto {
 
   @ApiProperty()
   updatedAt: Date;
+
+  @ApiProperty({ required: false, nullable: true })
+  location?: string | null;
+
+  @ApiProperty({ required: false, nullable: true })
+  locationCity?: string | null;
+
+  @ApiProperty({ required: false, nullable: true })
+  locationFullAddress?: string | null;
+
+  @ApiProperty({ required: false, nullable: true })
+  customerAccount?: string | null;
 }

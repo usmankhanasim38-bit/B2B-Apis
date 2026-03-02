@@ -155,9 +155,6 @@ model AuditLog {
   @@index([createdAt])
   @@map("audit_logs")
 }
-<<<<<<< Updated upstream
-=======
-
 model Project {
   id            String   @id @default(cuid())
   Projectname   String
@@ -171,10 +168,18 @@ model Project {
   updatedAt     DateTime @updatedAt
   DataAreaId    String?
 
+  // Location fields
+  location          String?    // e.g., "Downtown Dubai"
+  locationCity      String?    // e.g., "DUBAI"
+  locationFullAddress   String?    // Full address from D365
+  customerAccount   String?    // Store for reference
+
   @@index([Projectname])
   @@index([status])
   @@index([D365ProjectId])
   @@index([DataAreaId])
+  @@index([location])
+  @@index([customerAccount])
   @@map("projects")
   activities Activity[]
 }
@@ -195,7 +200,6 @@ model Activity {
   name              String
   status            String?
   timeType          String?
-  refRecId          BigInt?
 
   // Optional business fields (BOQ / Budget etc)
   unit              String?
@@ -241,8 +245,3 @@ model ProjectSyncJob {
   @@map("project_sync_jobs")
 }
 
-
-
-
-
->>>>>>> Stashed changes

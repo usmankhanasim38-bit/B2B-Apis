@@ -13,6 +13,7 @@ import {
   ApiOperation,
   ApiResponse,
   ApiOkResponse,
+  ApiQuery,
 } from '@nestjs/swagger';
 import { ProjectsService } from './projects.service';
 import {
@@ -20,6 +21,7 @@ import {
   ProjectResponseDto,
   JobStatusResponseDto,
   JobListQueryDto,
+  CustomerAddressResponseDto,
 } from './dto';
 import { DynamicsEntityResponseDto, DynamicsQueryDto } from '../dynamics/dto';
 import { ActivityTreeNodeDto } from './dto/activity-tree.dto';
@@ -97,15 +99,23 @@ export class ProjectsController {
   @Public()
   @ApiOperation({
     summary: 'Get all projects',
-    description: 'Retrieve all projects from local database',
+    description: 'Retrieve all projects from local database. Supports filtering by location.',
+  })
+  @ApiQuery({
+    name: 'location',
+    required: false,
+    description: 'Filter projects by location (e.g., "Downtown Dubai", "Dubai Marina")',
+    example: 'Downtown Dubai',
   })
   @ApiResponse({
     status: HttpStatus.OK,
     description: 'List of all projects',
     type: [ProjectResponseDto],
   })
-  async findAll(): Promise<ProjectResponseDto[]> {
-    return this.projectsService.findAll();
+  async findAll(
+    @Query('location') location?: string,
+  ): Promise<ProjectResponseDto[]> {
+    return this.projectsService.findAll(location);
   }
 
   @Get(':projectId/tasks')
@@ -144,9 +154,7 @@ export class ProjectsController {
   async getProjectActivityTree(
     @Param('projectId') projectId: string,
   ): Promise<ActivityTreeNodeDto[]> {
-    const result =
-      await this.projectsService.getActivityTreeByD365ProjectId(projectId);
-    return result;
+    return this.projectsService.getActivityTreeByD365ProjectId(projectId);
   }
 
   @Get(':id')
@@ -166,35 +174,69 @@ export class ProjectsController {
   async findOne(@Param('id') id: string): Promise<ProjectResponseDto> {
     return this.projectsService.findOne(id);
   }
-    @Get(':projectId/main-tasks')
-    @Public()
-    @ApiOperation({
-      summary: 'Get main tasks for a project (local database)',
-      description: 'Fetches only main tasks (outlineLevel = 1) from local activity table for the given projectId.',
-    })
-    @ApiOkResponse({
-      description: 'Main tasks fetched successfully from local database',
-      type: [Object],
-    })
-    async getProjectMainTasks(
-      @Param('projectId') projectId: string,
-    ): Promise<any[]> {
-      return this.projectsService.getProjectMainTasks(projectId);
-    }
 
-    @Get('main-tasks/:mainTaskId/subtasks')
-    @Public()
-    @ApiOperation({
-      summary: 'Get subtasks for a main task (local database)',
-      description: 'Fetches only subtasks (outlineLevel > 1, parentId = mainTaskId) from local activity table for the given mainTaskId.',
-    })
-    @ApiOkResponse({
-      description: 'Subtasks fetched successfully from local database',
-      type: [Object],
-    })
-    async getProjectSubtasks(
-      @Param('mainTaskId') mainTaskId: string,
-    ): Promise<any[]> {
-      return this.projectsService.getProjectSubtasksByMainTaskId(mainTaskId);
-    }
+  @Get(':projectId/main-tasks')
+  @Public()
+  @ApiOperation({
+    summary: 'Get main tasks for a project (local database)',
+    description:
+      'Fetches only main tasks (outlineLevel = 1) from local activity table for the given projectId.',
+  })
+  @ApiOkResponse({
+    description: 'Main tasks fetched successfully from local database',
+    type: [Object],
+  })
+  async getProjectMainTasks(
+    @Param('projectId') projectId: string,
+  ): Promise<unknown[]> {
+    return this.projectsService.getProjectMainTasks(projectId);
+  }
+
+  @Get('main-tasks/:mainTaskId/subtasks')
+  @Public()
+  @ApiOperation({
+    summary: 'Get subtasks for a main task (local database)',
+    description:
+      'Fetches only subtasks (outlineLevel > 1, parentId = mainTaskId) from local activity table for the given mainTaskId.',
+  })
+  @ApiOkResponse({
+    description: 'Subtasks fetched successfully from local database',
+    type: [Object],
+  })
+  async getProjectSubtasks(
+    @Param('mainTaskId') mainTaskId: string,
+  ): Promise<unknown[]> {
+    return this.projectsService.getProjectSubtasksByMainTaskId(mainTaskId);
+  }
+
+  @Get('customer/:customerAccount/address')
+  @Public()
+  @ApiOperation({
+    summary: 'Get customer address from Dynamics 365',
+    description:
+      'Fetches customer address details by customer account number and data area ID. Returns full address including delivery address if available.',
+  })
+  @ApiQuery({
+    name: 'dataAreaId',
+    required: false,
+    description: 'Data area ID (company/legal entity)',
+    example: 'ps',
+  })
+  @ApiOkResponse({
+    description: 'Customer address retrieved successfully',
+    type: CustomerAddressResponseDto,
+  })
+  @ApiResponse({
+    status: HttpStatus.NOT_FOUND,
+    description: 'Customer address not found',
+  })
+  async getCustomerAddress(
+    @Param('customerAccount') customerAccount: string,
+    @Query('dataAreaId') dataAreaId?: string,
+  ): Promise<CustomerAddressResponseDto> {
+    return this.projectsService.getCustomerAddress(
+      customerAccount,
+      dataAreaId || 'ps',
+    );
+  }
 }

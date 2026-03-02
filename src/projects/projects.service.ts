@@ -15,7 +15,14 @@ import {
   JobStatusResponseDto,
   JobListQueryDto,
 } from './dto';
-import { ProjectD365Mapper, ActivityD365Mapper } from './mappers';
+import {
+  ProjectD365Mapper,
+  ActivityD365Mapper,
+  D365ProjectData,
+  D365ProjectPlanRow,
+} from './mappers';
+import { CustomerAddressResponseDto } from './dto/customer-address.dto';
+import { ActivityTreeNodeDto } from './dto/activity-tree.dto';
 
 @Injectable()
 export class ProjectsService {
@@ -100,7 +107,7 @@ export class ProjectsService {
       // Extract metadata for logging
 
       const metadata = ProjectD365Mapper.extractSyncMetadata(
-        d365Project as any,
+        d365Project as D365ProjectData,
       );
       this.logger.debug(
         `D365 Metadata - ETag: ${metadata.etag}, Fields: ${metadata.syncedFields}`,
@@ -109,7 +116,7 @@ export class ProjectsService {
       // Step 2: Transform D365 data using mapper
 
       const mappedData = ProjectD365Mapper.toLocalProject(
-        d365Project as any,
+        d365Project as D365ProjectData,
         dataAreaId,
       );
 
@@ -117,7 +124,17 @@ export class ProjectsService {
         `🔄 Transformed D365 data to local schema for project: ${mappedData.Projectname}`,
       );
 
-      // Step 3: Persist to database (upsert based on D365ProjectId + DataAreaId)
+      // Step 3: Enrich with location data from customer address
+      const locationData = await this.enrichProjectLocation(
+        d365Project,
+        dataAreaId,
+        projectId,
+      );
+
+      // Merge location data with mapped project data
+      const enrichedData = { ...mappedData, ...locationData };
+
+      // Step 4: Persist to database (upsert based on D365ProjectId + DataAreaId)
       const existingProject = await this.prisma.project.findFirst({
         where: {
           D365ProjectId: mappedData.D365ProjectId ?? '', // or skip it if null
@@ -129,24 +146,28 @@ export class ProjectsService {
         ? await this.prisma.project.update({
             where: { id: existingProject.id },
             data: {
-              Projectname: mappedData.Projectname,
-              description: mappedData.description,
-              status: mappedData.status,
-              startDate: mappedData.startDate,
-              endDate: mappedData.endDate,
-              projectType: mappedData.projectType,
+              Projectname: enrichedData.Projectname,
+              description: enrichedData.description,
+              status: enrichedData.status,
+              startDate: enrichedData.startDate,
+              endDate: enrichedData.endDate,
+              projectType: enrichedData.projectType,
+              location: enrichedData.location,
+              locationCity: enrichedData.locationCity,
+              locationFullAddress: enrichedData.locationFullAddress,
+              customerAccount: enrichedData.customerAccount,
               updatedAt: new Date(),
             },
           })
         : await this.prisma.project.create({
-            data: mappedData,
+            data: enrichedData,
           });
 
       this.logger.log(
         `💾 Project saved to database with ID: ${savedProject.id}`,
       );
 
-      // Step 4: Return comprehensive result
+      // Step 5: Return comprehensive result
       return {
         success: true,
         message: 'Project synced successfully from D365 and saved to database',
@@ -235,10 +256,19 @@ export class ProjectsService {
     });
   }
 
-  async findAll(): Promise<ProjectResponseDto[]> {
+  /**
+   * Find all projects with optional location filter
+   * @param location - Optional location filter (e.g., "Downtown Dubai")
+   * @returns Array of projects
+   */
+  async findAll(location?: string): Promise<ProjectResponseDto[]> {
+    const where = location ? { location } : {};
+    
     const projects = await this.prisma.project.findMany({
+      where,
       orderBy: { createdAt: 'desc' },
     });
+    
     return projects as ProjectResponseDto[];
   }
 
@@ -284,7 +314,10 @@ export class ProjectsService {
     projectId: string,
     dataAreaId: string,
   ): Promise<{ count: number }> {
-    const activityClient = (this.prisma as any).activity;
+    type ActivityClient = typeof this.prisma.project extends { activity?: infer A }
+      ? A
+      : any;
+    const activityClient = this.prisma['activity' as keyof typeof this.prisma] as ActivityClient;
 
     // 1️⃣ Find local project
     const localProject = await this.prisma.project.findFirst({
@@ -308,7 +341,7 @@ export class ProjectsService {
       $top: 10000,
     });
 
-    const rows = odata.value as any[];
+    const rows = odata.value as D365ProjectPlanRow[];
     if (!rows.length) {
       this.logger.log(
         `No TIProjectPlans records found for project ${projectId}`,
@@ -319,31 +352,34 @@ export class ProjectsService {
     this.logger.log(`D365 returned ${rows.length} activities`);
 
     // 3️⃣ Split into upserts
-    const activityUpserts = rows.map((row) => {
+    const activityUpserts = rows.map((row: D365ProjectPlanRow) => {
       const mapped = ActivityD365Mapper.toLocalActivityData(
         row,
         localProject.id,
       );
-      return activityClient.upsert({
+      return (activityClient as any).upsert({
         where: { taskElementId: mapped.taskElementId },
         update: mapped,
         create: mapped,
       });
     });
 
+    type ActivityUpsertResult = Promise<any>;
+
     // 4️⃣ Execute all upserts without massive transaction
-    const activities = await Promise.all(activityUpserts);
+    const activities = await Promise.all(activityUpserts as ActivityUpsertResult[]);
 
     // 5️⃣ Parent linking (second pass)
-    const allForProject = (await activityClient.findMany({
-      where: { projectId: localProject.id },
-      select: { id: true, taskId: true, parentTaskId: true, parentId: true },
-    })) as {
+    type ActivitySelect = {
       id: string;
       taskId: string | null;
       parentTaskId: string | null;
       parentId: string | null;
-    }[];
+    };
+    const allForProject = (await (activityClient as any).findMany({
+      where: { projectId: localProject.id },
+      select: { id: true, taskId: true, parentTaskId: true, parentId: true },
+    })) as ActivitySelect[];
 
     const byTaskId = new Map<string, string>();
     for (const act of allForProject) {
@@ -351,7 +387,7 @@ export class ProjectsService {
     }
 
     // ✅ Correctly typed array of Promises
-    const parentUpdates: Promise<any>[] = [];
+    const parentUpdates: Promise<unknown>[] = [];
 
     for (const act of allForProject) {
       if (!act.parentTaskId) continue;
@@ -359,10 +395,10 @@ export class ProjectsService {
       if (!parentId || parentId === act.parentId) continue;
 
       parentUpdates.push(
-        activityClient.update({
+        (activityClient as any).update({
           where: { id: act.id },
           data: { parentId },
-        }),
+        }) as Promise<unknown>,
       );
     }
 
@@ -392,11 +428,7 @@ export class ProjectsService {
       );
     }
 
-    const activityClient = (this.prisma as any).activity;
-    const activities = (await activityClient.findMany({
-      where: { projectId: project.id },
-      orderBy: [{ outlineLevel: 'asc' }, { displaySequence: 'asc' }],
-    })) as {
+    type ActivityTreeData = {
       id: string;
       name: string;
       unit: string | null;
@@ -407,13 +439,18 @@ export class ProjectsService {
       status: string | null;
       outlineLevel: number | null;
       parentId: string | null;
-    }[];
+    };
+    const activityClient = this.prisma['activity' as keyof typeof this.prisma];
+    const activities = (await (activityClient as any).findMany({
+      where: { projectId: project.id },
+      orderBy: [{ outlineLevel: 'asc' }, { displaySequence: 'asc' }],
+    })) as ActivityTreeData[];
 
-    const nodeMap = new Map<string, any>();
-    const roots: any[] = [];
+    const nodeMap = new Map<string, ActivityTreeNodeDto>();
+    const roots: ActivityTreeNodeDto[] = [];
 
     for (const act of activities) {
-      nodeMap.set(act.id, {
+      const node: ActivityTreeNodeDto = {
         id: act.id,
         name: act.name,
         unit: act.unit,
@@ -424,11 +461,13 @@ export class ProjectsService {
         status: act.status,
         outlineLevel: act.outlineLevel,
         children: [],
-      });
+      };
+      nodeMap.set(act.id, node);
     }
 
     for (const act of activities) {
       const node = nodeMap.get(act.id);
+      if (!node) continue;
       if (!act.parentId) {
         roots.push(node);
       } else {
@@ -443,32 +482,181 @@ export class ProjectsService {
 
     return roots;
   }
-  async getProjectMainTasks(projectId: string): Promise<any[]> {
+  async getProjectMainTasks(projectId: string): Promise<unknown[]> {
     const project = await this.prisma.project.findFirst({
       where: { D365ProjectId: projectId },
     });
     if (!project) return [];
-    const activityClient = (this.prisma as any).activity;
-    return activityClient.findMany({
+    const activityClient = this.prisma['activity' as keyof typeof this.prisma];
+    return (activityClient as any).findMany({
       where: {
         projectId: project.id,
         outlineLevel: 1,
       },
       orderBy: [{ displaySequence: 'asc' }],
-    });
+    }) as Promise<unknown[]>;
   }
 
   /**
    * Fetch only subtasks (outlineLevel > 1, parentId = mainTaskId) from local database.
    */
-  async getProjectSubtasksByMainTaskId(mainTaskId: string): Promise<any[]> {
-    const activityClient = (this.prisma as any).activity;
-    return activityClient.findMany({
+  getProjectSubtasksByMainTaskId(mainTaskId: string): Promise<unknown[]> {
+    const activityClient = this.prisma['activity' as keyof typeof this.prisma];
+    return (activityClient as any).findMany({
       where: {
         outlineLevel: { gt: 1 },
         parentId: mainTaskId,
       },
       orderBy: [{ outlineLevel: 'asc' }, { displaySequence: 'asc' }],
+    }) as Promise<unknown[]>;
+  }
+  private async enrichProjectLocation(
+    d365Project: Record<string, unknown>,
+    dataAreaId: string,
+    projectId: string,
+  ): Promise<{
+    location?: string | null;
+    locationCity?: string | null;
+    locationFullAddress?: string | null;
+    customerAccount?: string | null;
+  }> {
+    try {
+      const customerAccount = d365Project.CustomerAccount as string;
+
+      if (!customerAccount) {
+        this.logger.debug(
+          `Project ${projectId} has no CustomerAccount, skipping location enrichment`,
+        );
+        return {};
+      }
+
+      this.logger.debug(
+        `Enriching project ${projectId} with location from customer ${customerAccount}`,
+      );
+
+      const addressData: CustomerAddressResponseDto = await this.getCustomerAddress(
+        customerAccount,
+        dataAreaId,
+      );
+
+      // Determine location name priority: addressDescription > city > first part of address
+      const location =
+        addressData.addressDescription ||
+        addressData.city ||
+        this.extractLocationFromAddress(addressData.fullPrimaryAddress);
+
+      const locationData = {
+        location: location || null,
+        locationCity: addressData.city || null,
+        locationFullAddress: addressData.fullPrimaryAddress || null,
+        customerAccount: customerAccount || null,
+      };
+
+      this.logger.log(
+        `✅ Location enriched: ${location || 'Unknown'} (${customerAccount})`,
+      );
+
+      return locationData;
+    } catch (error) {
+      this.logger.warn(
+        `Failed to enrich project ${projectId} with location: ${error instanceof Error ? error.message : 'Unknown error'}`,
+      );
+      // Return empty object to continue sync without location data
+      return {};
+    }
+  }
+
+  /**
+   * Extract location name from full address string
+   * @param address - Full address string
+   * @returns Extracted location or null
+   * @private
+   */
+  private extractLocationFromAddress(address: string): string | null {
+    if (!address) return null;
+
+    // Try to extract meaningful location from address
+    // Example: "9440 Emaar Square, Building No. 3 Downtown, DUBAI, UAE" -> "Downtown"
+    const parts = address.split(',').map((p) => p.trim());
+
+    // Look for parts that contain location keywords or are before city/country
+    for (let i = 0; i < parts.length && i < 3; i++) {
+      const part = parts[i];
+      // Skip numeric addresses and very short parts
+      if (part && part.length > 3 && !/^\d+$/.test(part)) {
+        // Return the first meaningful part that's not just numbers
+        return part;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Fetch customer address details from D365 by customer account and data area
+   */
+  async getCustomerAddress(
+    customerAccount: string,
+    dataAreaId: string = 'ps',
+  ): Promise<CustomerAddressResponseDto> {
+    this.logger.log(
+      `Fetching address for customer: ${customerAccount}, dataAreaId: ${dataAreaId}`,
+    );
+
+    const filter = `CustomerAccount eq '${customerAccount}' and dataAreaId eq '${dataAreaId}'`;
+    const select =
+      'CustomerAccount,dataAreaId,FullPrimaryAddress,AddressDescription,AddressCity,AddressStreet,AddressCountryRegionId,AddressState,AddressZipCode,AddressLocationId,AddressLatitude,AddressLongitude,DeliveryAddressDescription,DeliveryAddressStreet,DeliveryAddressCity';
+
+    // Log the complete D365 OData URL
+    const d365Url = `${process.env.DYNAMICS_BASE_URL}/data/CustomersV3?$filter=${encodeURIComponent(filter)}&$select=${encodeURIComponent(select)}`;
+    this.logger.log(`D365 API Call: ${d365Url}`);
+
+    // Query CustomersV3 entity with both customerAccount and dataAreaId filter
+    const result = await this.dynamicsService.queryEntity('CustomersV3', {
+      $filter: filter,
+      $select: select,
     });
+
+    if (!result.value || result.value.length === 0) {
+      throw new NotFoundException(
+        `Customer address not found for account: ${customerAccount} in dataAreaId: ${dataAreaId}`,
+      );
+    }
+
+    type D365Customer = {
+      CustomerAccount: string;
+      dataAreaId: string;
+      FullPrimaryAddress?: string;
+      AddressDescription?: string;
+      AddressCity?: string;
+      AddressStreet?: string;
+      AddressCountryRegionId?: string;
+      AddressState?: string;
+      AddressZipCode?: string;
+      AddressLocationId?: string;
+      AddressLatitude?: number;
+      AddressLongitude?: number;
+      DeliveryAddressDescription?: string;
+      DeliveryAddressStreet?: string;
+      DeliveryAddressCity?: string;
+    };
+    const customer = result.value[0] as D365Customer;
+
+    return {
+      customerAccount: customer.CustomerAccount,
+      dataAreaId: customer.dataAreaId,
+      fullPrimaryAddress: customer.FullPrimaryAddress || '',
+      addressDescription: customer.AddressDescription || '',
+      city: customer.AddressCity || '',
+      street: customer.AddressStreet || '',
+      countryRegionId: customer.AddressCountryRegionId || '',
+      state: customer.AddressState || '',
+      zipCode: customer.AddressZipCode || '',
+      addressLocationId: customer.AddressLocationId || '',
+      latitude: customer.AddressLatitude ?? undefined,
+      longitude: customer.AddressLongitude ?? undefined,
+      deliveryAddressDescription: customer.DeliveryAddressDescription || '',
+      deliveryAddressStreet: customer.DeliveryAddressStreet || '',
+      deliveryAddressCity: customer.DeliveryAddressCity || '',
+    };
   }
 }
