@@ -121,7 +121,7 @@ export class ProjectsService {
       );
 
       this.logger.log(
-        `🔄 Transformed D365 data to local schema for project: ${mappedData.Projectname}`,
+        `🔄 Transformed D365 data to local schema for project: ${mappedData.projectName}`,
       );
 
       // Step 3: Enrich with location data from customer address
@@ -134,11 +134,11 @@ export class ProjectsService {
       // Merge location data with mapped project data
       const enrichedData = { ...mappedData, ...locationData };
 
-      // Step 4: Persist to database (upsert based on D365ProjectId + DataAreaId)
+      // Step 4: Persist to database (upsert based on d365ProjectId + dataAreaId)
       const existingProject = await this.prisma.project.findFirst({
         where: {
-          D365ProjectId: mappedData.D365ProjectId ?? '', // or skip it if null
-          DataAreaId: mappedData.DataAreaId,
+          d365ProjectId: mappedData.d365ProjectId ?? '', // or skip it if null
+          dataAreaId: mappedData.dataAreaId,
         },
       });
 
@@ -146,7 +146,7 @@ export class ProjectsService {
         ? await this.prisma.project.update({
             where: { id: existingProject.id },
             data: {
-              Projectname: enrichedData.Projectname,
+              projectName: enrichedData.projectName,
               description: enrichedData.description,
               status: enrichedData.status,
               startDate: enrichedData.startDate,
@@ -263,12 +263,12 @@ export class ProjectsService {
    */
   async findAll(location?: string): Promise<ProjectResponseDto[]> {
     const where = location ? { location } : {};
-    
+
     const projects = await this.prisma.project.findMany({
       where,
       orderBy: { createdAt: 'desc' },
     });
-    
+
     return projects as ProjectResponseDto[];
   }
 
@@ -314,16 +314,17 @@ export class ProjectsService {
     projectId: string,
     dataAreaId: string,
   ): Promise<{ count: number }> {
-    type ActivityClient = typeof this.prisma.project extends { activity?: infer A }
-      ? A
-      : any;
-    const activityClient = this.prisma['activity' as keyof typeof this.prisma] as ActivityClient;
+    // ESLint: Dynamic Prisma model access is intentional for activity model
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+    const activityClient = this.prisma[
+      'activity' as keyof typeof this.prisma
+    ] as any;
 
     // 1️⃣ Find local project
     const localProject = await this.prisma.project.findFirst({
       where: {
-        D365ProjectId: projectId,
-        DataAreaId: dataAreaId,
+        d365ProjectId: projectId,
+        dataAreaId: dataAreaId,
       },
     });
 
@@ -357,17 +358,16 @@ export class ProjectsService {
         row,
         localProject.id,
       );
-      return (activityClient as any).upsert({
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
+      return activityClient.upsert({
         where: { taskElementId: mapped.taskElementId },
         update: mapped,
         create: mapped,
       });
     });
 
-    type ActivityUpsertResult = Promise<any>;
-
     // 4️⃣ Execute all upserts without massive transaction
-    const activities = await Promise.all(activityUpserts as ActivityUpsertResult[]);
+    const activities = await Promise.all(activityUpserts);
 
     // 5️⃣ Parent linking (second pass)
     type ActivitySelect = {
@@ -376,7 +376,8 @@ export class ProjectsService {
       parentTaskId: string | null;
       parentId: string | null;
     };
-    const allForProject = (await (activityClient as any).findMany({
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
+    const allForProject = (await activityClient.findMany({
       where: { projectId: localProject.id },
       select: { id: true, taskId: true, parentTaskId: true, parentId: true },
     })) as ActivitySelect[];
@@ -395,7 +396,8 @@ export class ProjectsService {
       if (!parentId || parentId === act.parentId) continue;
 
       parentUpdates.push(
-        (activityClient as any).update({
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
+        activityClient.update({
           where: { id: act.id },
           data: { parentId },
         }) as Promise<unknown>,
@@ -419,7 +421,7 @@ export class ProjectsService {
    */
   async getActivityTreeByD365ProjectId(projectId: string) {
     const project = await this.prisma.project.findFirst({
-      where: { D365ProjectId: projectId },
+      where: { d365ProjectId: projectId },
     });
 
     if (!project) {
@@ -440,8 +442,12 @@ export class ProjectsService {
       outlineLevel: number | null;
       parentId: string | null;
     };
-    const activityClient = this.prisma['activity' as keyof typeof this.prisma];
-    const activities = (await (activityClient as any).findMany({
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+    const activityClient = this.prisma[
+      'activity' as keyof typeof this.prisma
+    ] as any;
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
+    const activities = (await activityClient.findMany({
       where: { projectId: project.id },
       orderBy: [{ outlineLevel: 'asc' }, { displaySequence: 'asc' }],
     })) as ActivityTreeData[];
@@ -484,11 +490,15 @@ export class ProjectsService {
   }
   async getProjectMainTasks(projectId: string): Promise<unknown[]> {
     const project = await this.prisma.project.findFirst({
-      where: { D365ProjectId: projectId },
+      where: { d365ProjectId: projectId },
     });
     if (!project) return [];
-    const activityClient = this.prisma['activity' as keyof typeof this.prisma];
-    return (activityClient as any).findMany({
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+    const activityClient = this.prisma[
+      'activity' as keyof typeof this.prisma
+    ] as any;
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
+    return activityClient.findMany({
       where: {
         projectId: project.id,
         outlineLevel: 1,
@@ -501,8 +511,12 @@ export class ProjectsService {
    * Fetch only subtasks (outlineLevel > 1, parentId = mainTaskId) from local database.
    */
   getProjectSubtasksByMainTaskId(mainTaskId: string): Promise<unknown[]> {
-    const activityClient = this.prisma['activity' as keyof typeof this.prisma];
-    return (activityClient as any).findMany({
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+    const activityClient = this.prisma[
+      'activity' as keyof typeof this.prisma
+    ] as any;
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
+    return activityClient.findMany({
       where: {
         outlineLevel: { gt: 1 },
         parentId: mainTaskId,
@@ -534,10 +548,8 @@ export class ProjectsService {
         `Enriching project ${projectId} with location from customer ${customerAccount}`,
       );
 
-      const addressData: CustomerAddressResponseDto = await this.getCustomerAddress(
-        customerAccount,
-        dataAreaId,
-      );
+      const addressData: CustomerAddressResponseDto =
+        await this.getCustomerAddress(customerAccount, dataAreaId);
 
       // Determine location name priority: addressDescription > city > first part of address
       const location =

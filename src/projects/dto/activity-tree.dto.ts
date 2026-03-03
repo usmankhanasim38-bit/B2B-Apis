@@ -31,4 +31,3 @@ export class ActivityTreeNodeDto {
   @ApiProperty({ type: () => [ActivityTreeNodeDto] })
   children: ActivityTreeNodeDto[];
 }
-
