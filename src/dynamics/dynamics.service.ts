@@ -89,6 +89,10 @@ export class DynamicsService {
     return this.queryEntity('ProjBudgetLines', query);
   }
 
+  async getProjectTasks(query: DynamicsQueryDto) {
+    return this.queryEntity('ProjectTasks', query);
+  }
+
   async getProjects(query: DynamicsQueryDto) {
     return this.queryEntity('Projects', query);
   }

@@ -20,6 +20,8 @@ import {
   ActivityD365Mapper,
   D365ProjectData,
   D365ProjectPlanRow,
+  D365ProjectTaskRow,
+  D365ProjBudgetLineRow,
 } from './mappers';
 import { CustomerAddressResponseDto } from './dto/customer-address.dto';
 import { ActivityTreeNodeDto } from './dto/activity-tree.dto';
@@ -137,7 +139,7 @@ export class ProjectsService {
       // Step 4: Persist to database (upsert based on d365ProjectId + dataAreaId)
       const existingProject = await this.prisma.project.findFirst({
         where: {
-          d365ProjectId: mappedData.d365ProjectId ?? '', // or skip it if null
+          d365ProjectId: mappedData.d365ProjectId ?? '',
           dataAreaId: mappedData.dataAreaId,
         },
       });
@@ -352,11 +354,59 @@ export class ProjectsService {
 
     this.logger.log(`D365 returned ${rows.length} activities`);
 
+    // 2.1️⃣ Fetch ProjectTasks from D365
+    this.logger.log(`Fetching ProjectTasks for project ${projectId}`);
+    const projectTasksData = await this.dynamicsService.queryEntity(
+      'ProjectTasks',
+      {
+        $filter: `ProjectId eq '${safeProjectId}'`,
+        $top: 10000,
+      },
+    );
+    const projectTasks = projectTasksData.value as D365ProjectTaskRow[];
+    this.logger.log(`D365 returned ${projectTasks.length} project tasks`);
+
+    // Build lookup: TaskElementId -> ProjectTask
+    const projectTasksLookup = new Map<string, D365ProjectTaskRow>();
+    for (const task of projectTasks) {
+      if (task.TaskElementId) {
+        projectTasksLookup.set(task.TaskElementId, task);
+      }
+    }
+
+    // 2.2️⃣ Fetch ProjBudgetLines from D365
+    this.logger.log(`Fetching ProjBudgetLines for project ${projectId}`);
+    const budgetLinesData = await this.dynamicsService.queryEntity(
+      'ProjBudgetLines',
+      {
+        $filter: `ProjId eq '${safeProjectId}'`,
+        $top: 10000,
+      },
+    );
+    const budgetLines = budgetLinesData.value as D365ProjBudgetLineRow[];
+    this.logger.log(`D365 returned ${budgetLines.length} budget lines`);
+
+    // Build lookup: ActivityNumber -> sum of TotalBudget
+    const budgetLinesLookup = new Map<string, number>();
+    for (const line of budgetLines) {
+      if (line.ActivityNumber && line.TotalBudget !== undefined) {
+        const current = budgetLinesLookup.get(line.ActivityNumber) || 0;
+        budgetLinesLookup.set(line.ActivityNumber, current + line.TotalBudget);
+      }
+    }
+    this.logger.log(
+      `Aggregated budget for ${budgetLinesLookup.size} activity numbers`,
+    );
+
     // 3️⃣ Split into upserts
     const activityUpserts = rows.map((row: D365ProjectPlanRow) => {
       const mapped = ActivityD365Mapper.toLocalActivityData(
         row,
         localProject.id,
+        {
+          projectTasksLookup,
+          budgetLinesLookup,
+        },
       );
       // eslint-disable-next-line @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
       return activityClient.upsert({
@@ -497,14 +547,50 @@ export class ProjectsService {
     const activityClient = this.prisma[
       'activity' as keyof typeof this.prisma
     ] as any;
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
-    return activityClient.findMany({
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
+    const mainTasks = await activityClient.findMany({
       where: {
         projectId: project.id,
         outlineLevel: 1,
       },
       orderBy: [{ displaySequence: 'asc' }],
-    }) as Promise<unknown[]>;
+    });
+
+    // Get all activities to count subtasks for each main task
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
+    const allActivities = await activityClient.findMany({
+      where: {
+        projectId: project?.id,
+      },
+      select: {
+        id: true,
+        parentId: true,
+        outlineLevel: true,
+      },
+    });
+
+    // Count subtasks for each main task
+    const subtaskCounts = new Map<string, number>();
+
+    for (const activity of allActivities) {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+      if (activity.parentId && activity.outlineLevel > 1) {
+        subtaskCounts.set(
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument
+          activity.parentId,
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument
+          (subtaskCounts.get(activity.parentId) || 0) + 1,
+        );
+      }
+    }
+
+    // Add subtask count to each main task
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
+    return mainTasks.map((task: any) => ({
+      ...task,
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument
+      subtaskCount: subtaskCounts.get(task.id) || 0,
+    }));
   }
 
   /**

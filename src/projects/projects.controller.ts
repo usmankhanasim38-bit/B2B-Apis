@@ -99,12 +99,14 @@ export class ProjectsController {
   @Public()
   @ApiOperation({
     summary: 'Get all projects',
-    description: 'Retrieve all projects from local database. Supports filtering by location.',
+    description:
+      'Retrieve all projects from local database. Supports filtering by location.',
   })
   @ApiQuery({
     name: 'location',
     required: false,
-    description: 'Filter projects by location (e.g., "Downtown Dubai", "Dubai Marina")',
+    description:
+      'Filter projects by location (e.g., "Downtown Dubai", "Dubai Marina")',
     example: 'Downtown Dubai',
   })
   @ApiResponse({
@@ -175,7 +177,7 @@ export class ProjectsController {
     return this.projectsService.findOne(id);
   }
 
-  @Get(':projectId/main-tasks')
+  @Get(':projectId/main-activities')
   @Public()
   @ApiOperation({
     summary: 'Get main tasks for a project (local database)',
@@ -192,7 +194,7 @@ export class ProjectsController {
     return this.projectsService.getProjectMainTasks(projectId);
   }
 
-  @Get('main-tasks/:mainTaskId/subtasks')
+  @Get('main-tasks/:mainTaskId/subactivities')
   @Public()
   @ApiOperation({
     summary: 'Get subtasks for a main task (local database)',

@@ -195,6 +195,7 @@ model Activity {
   taskId            String?
   taskElementId     String   @unique
   parentTaskId      String?  // ParentTaskElementId from D365
+  activityNumber    String?  // TaskId from ProjectTasks entity
   outlineLevel      Int?
   displaySequence   Int?
   name              String
