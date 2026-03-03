@@ -246,3 +246,99 @@ model ProjectSyncJob {
   @@map("project_sync_jobs")
 }
 
+
+
+model dsd {
+  id           String    @id @default(cuid())
+
+   //-- TASK START (foreman opens DSD on mobile) --  
+  location     String?   // e.g., "Downtown Dubai"
+  startTime    DateTime? // When the foreman starts the task
+  endTime      DateTime? // When the foreman completes the task
+  workingHours Float?   // Calculated working hours based on start and end time
+  completedQuantity Float?   // Quantity of work completed (e.g., cubic meters of concrete poured)
+  unit         String?   // Unit of measurement for the completed quantity (e.g., "
+  //DSD status tracking
+   dsdStatus String?   // e.g., In progress, Completed
+   //-- TASK END (foreman completes DSD on mobile) -- 
+   submittedById String?   // User ID of the foreman who submitted the DSD for approval 
+   submittedAt DateTime? // When the DSD was submitted for approval
+
+
+  //cost fields
+  laborCost   Float?   // Cost of labor for the task
+  assetsCost Float?  // Cost of assets used for the task
+  totalCost    Float?   // Total cost (labor + materials + assets)
+
+   //Project manager approval fields
+   approvedById String?   // User ID of the approver
+   approvedAt DateTime?   // When the DSD was approved
+   approverNotes String?   // Any notes from the approver regarding the approval
+   approvalStatus String?   // e.g., "APPROVED", "REJECTED", "PENDING"
+
+
+   // employee relations
+    employees dsdEmployee[] // Employees assigned to this DSD task (e.g.,
+    assets dsdAssets[] // Assets assigned to this DSD task (e.g., equipment, materials)
+
+    // photos 
+    photobeforeUrls String?   // URLs to photos taken before the work started
+    photoafterUrls String?   // URLs to photos taken after the work completed
+
+    // FK to sub_activities (deferred - no Prisma relation until table is implemented)
+    activityId String
+
+    createdAt    DateTime  @default(now())
+    updatedAt    DateTime  @updatedAt
+
+  @@index([id])
+  @@map("dsd")
+}
+
+
+model dsdEmployee {
+  id         String   @id @default(cuid())
+  dsdId      String  //FK to DSD
+  employeeId String
+  employeeName String?  // Store employee name for reference (can be fetched from D365 or user profile)
+  role       String?  // e.g., "Foreman", "Worker", "Quantity Surveyor"
+  hoursWorked Float?   // Number of hours worked by the employee on the DSD task
+  createdAt  DateTime @default(now())
+
+  //relation to DSD
+  dsd        dsd      @relation(fields: [dsdId], references: [id], onDelete: Cascade)
+
+  @@index([dsdId])    
+  @@index([employeeId])
+  @@map("dsd_employees")
+}
+
+model dsdAssets {
+  id         String   @id @default(cuid())
+  dsdId      String  //FK to DSD
+  assetId    String?  //FK to Asset // Store asset ID for reference (can be fetched from D365 or asset management system)
+  assetCode  String?  // Store asset code or number for reference
+  //assetType  String?  // e.g., "Material", "Equipment"
+  assetName  String?  // Name or description of the asset
+  hoursUsed Float?   // Number of hours the asset was used on the DSD task (for equipment) or quantity used (for materials)
+  createdAt  DateTime @default(now())
+
+  //relation to DSD
+  dsd        dsd      @relation(fields: [dsdId], references: [id], onDelete: Cascade)
+
+  @@index([dsdId])
+  @@map("dsd_assets")
+}
+
+
+
+model activityCumulativeProgress {
+  id         String   @id @default(cuid())
+  activityId String
+  oldProgress  Float?   // Score based on safety and quality compliance checks
+  newProgress  Float?   // Score based on safety and quality compliance checks
+  reason String?   // Any notes from the Quantity Surveyor regarding the validation
+  photoUrl String?   // URLs to photos taken before the work started
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}

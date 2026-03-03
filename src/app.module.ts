@@ -17,6 +17,8 @@ import { UsersModule } from './users/users.module';
 import { RolesModule } from './roles/roles.module';
 import { PermissionsModule } from './permissions/permissions.module';
 import { ProjectsModule } from './projects/projects.module';
+import { DsdModule } from './dsd/dsd.module';
+import { CumulativeProgressModule } from './cumulative-progress/cumulative-progress.module';
 
 @Module({
   imports: [
@@ -58,6 +60,8 @@ import { ProjectsModule } from './projects/projects.module';
     HealthModule,
     DynamicsModule,
     ProjectsModule,
+    DsdModule,
+    CumulativeProgressModule,
   ],
   controllers: [AppController],
   providers: [
