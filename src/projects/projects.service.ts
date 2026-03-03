@@ -264,7 +264,14 @@ export class ProjectsService {
    * @returns Array of projects
    */
   async findAll(location?: string): Promise<ProjectResponseDto[]> {
-    const where = location ? { location } : {};
+    const where = location
+      ? {
+          location: {
+            contains: location,
+            mode: 'insensitive' as const,
+          },
+        }
+      : {};
 
     const projects = await this.prisma.project.findMany({
       where,

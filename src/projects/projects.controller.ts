@@ -177,7 +177,7 @@ export class ProjectsController {
     return this.projectsService.findOne(id);
   }
 
-  @Get(':projectId/main-activities')
+  @Get(':projectId/mainactivities')
   @Public()
   @ApiOperation({
     summary: 'Get main tasks for a project (local database)',
