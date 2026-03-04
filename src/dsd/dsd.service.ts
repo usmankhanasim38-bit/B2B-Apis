@@ -60,9 +60,9 @@ export class DsdService {
     // Create employees if provided
     if (createDsdDto.employees && createDsdDto.employees.length > 0) {
       await this.prisma.dsdEmployeeTimesheet.createMany({
-        data: createDsdDto.employees.map((emp) => ({
+        data: createDsdDto.employees.map((employeeId) => ({
           dsdId: dsd.id,
-          employeeId: emp.employeeId,
+          employeeId: employeeId,
         })),
       });
     }
@@ -70,9 +70,9 @@ export class DsdService {
     // Create assets if provided
     if (createDsdDto.assets && createDsdDto.assets.length > 0) {
       await this.prisma.dsdAssetsTimesheet.createMany({
-        data: createDsdDto.assets.map((asset) => ({
+        data: createDsdDto.assets.map((assetId) => ({
           dsdId: dsd.id,
-          assetId: asset.assetId,
+          assetId: assetId,
         })),
       });
     }
@@ -199,36 +199,34 @@ export class DsdService {
     });
 
     // Update employee hours if provided
-    if (
-      completeDsdDto.employeeHours &&
-      completeDsdDto.employeeHours.length > 0
-    ) {
-      for (const empHour of completeDsdDto.employeeHours) {
+    if (completeDsdDto.employeeHours) {
+      for (const [employeeId, hoursWorked] of Object.entries(
+        completeDsdDto.employeeHours,
+      )) {
         await this.prisma.dsdEmployeeTimesheet.updateMany({
           where: {
             dsdId: id,
-            employeeId: empHour.employeeId,
+            employeeId: employeeId,
           },
           data: {
-            hoursWorked: empHour.hoursWorked,
+            hoursWorked: hoursWorked,
           },
         });
       }
     }
 
     // Update asset hours if provided
-    if (completeDsdDto.assetHours && completeDsdDto.assetHours.length > 0) {
-      for (const assetHour of completeDsdDto.assetHours) {
-        // Update by assetId
-        const whereClause: Prisma.dsdAssetsTimesheetWhereInput = { dsdId: id };
-        if (assetHour.assetId) {
-          whereClause.assetId = assetHour.assetId;
-        }
-
+    if (completeDsdDto.assetHours) {
+      for (const [assetId, hoursUsed] of Object.entries(
+        completeDsdDto.assetHours,
+      )) {
         await this.prisma.dsdAssetsTimesheet.updateMany({
-          where: whereClause,
+          where: {
+            dsdId: id,
+            assetId: assetId,
+          },
           data: {
-            hoursUsed: assetHour.hoursUsed,
+            hoursUsed: hoursUsed,
           },
         });
       }

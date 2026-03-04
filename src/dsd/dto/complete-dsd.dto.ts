@@ -1,55 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import {
-  IsString,
-  IsOptional,
-  IsNumber,
-  IsArray,
-  ValidateNested,
-  Min,
-} from 'class-validator';
-import { Type } from 'class-transformer';
-
-/**
- * DTO for employee hours when completing a DSD
- */
-export class EmployeeHoursDto {
-  @ApiProperty({
-    description: 'Employee ID',
-    example: 'EMP-001',
-  })
-  @IsString()
-  employeeId: string;
-
-  @ApiProperty({
-    description: 'Number of hours worked by the employee',
-    example: 8.5,
-  })
-  @IsNumber()
-  @Min(0)
-  hoursWorked: number;
-}
-
-/**
- * DTO for asset usage hours when completing a DSD
- */
-export class AssetHoursDto {
-  @ApiProperty({
-    description: 'Asset ID',
-    example: 'ASSET-001',
-    required: false,
-  })
-  @IsString()
-  @IsOptional()
-  assetId?: string;
-
-  @ApiProperty({
-    description: 'Number of hours the asset was used',
-    example: 6.0,
-  })
-  @IsNumber()
-  @Min(0)
-  hoursUsed: number;
-}
+import { IsString, IsOptional, IsNumber, IsObject, Min } from 'class-validator';
 
 /**
  * DTO for completing a Daily Site Diary record
@@ -76,24 +26,20 @@ export class CompleteDsdDto {
   photoafterUrl?: string;
 
   @ApiProperty({
-    description: 'Employee hours worked',
-    type: [EmployeeHoursDto],
+    description: 'Employee hours worked as a map of employeeId to hours',
+    example: { 'EMP-001': 8.5, 'EMP-002': 7.0 },
     required: false,
   })
-  @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => EmployeeHoursDto)
+  @IsObject()
   @IsOptional()
-  employeeHours?: EmployeeHoursDto[];
+  employeeHours?: Record<string, number>;
 
   @ApiProperty({
-    description: 'Asset usage hours',
-    type: [AssetHoursDto],
+    description: 'Asset usage hours as a map of assetId to hours',
+    example: { 'ASSET-001': 6.0, 'ASSET-002': 5.5 },
     required: false,
   })
-  @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => AssetHoursDto)
+  @IsObject()
   @IsOptional()
-  assetHours?: AssetHoursDto[];
+  assetHours?: Record<string, number>;
 }

@@ -15,7 +15,7 @@ export class AddActivityProgressDto {
 
   @ApiProperty({
     description: 'Description of the work completed',
-    example: '150m³ of concrete poured',
+    example: '150',
     required: false,
   })
   @IsString()
