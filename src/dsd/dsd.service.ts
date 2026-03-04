@@ -51,7 +51,7 @@ export class DsdService {
       data: {
         activityId: createDsdDto.activityId,
         location: createDsdDto.location,
-        photobeforeUrls: createDsdDto.photobeforeUrls,
+        photobeforeUrl: createDsdDto.photobeforeUrl,
         startTime: new Date(),
         dsdStatus: DsdStatus.IN_PROGRESS,
         approvalStatus: ApprovalStatus.PENDING,
@@ -59,15 +59,11 @@ export class DsdService {
         employees: {
           create: createDsdDto.employees?.map((emp) => ({
             employeeId: emp.employeeId,
-            employeeName: emp.employeeName,
-            role: emp.role,
           })),
         },
         assets: {
           create: createDsdDto.assets?.map((asset) => ({
             assetId: asset.assetId,
-            assetCode: asset.assetCode,
-            assetName: asset.assetName,
           })),
         },
       },
@@ -162,26 +158,14 @@ export class DsdService {
     }
 
     const endTime = new Date();
-    const startTime = existingDsd.startTime || new Date();
-    const workingHours =
-      (endTime.getTime() - startTime.getTime()) / (1000 * 60 * 60); // Convert to hours
-
-    // Calculate total cost
-    const totalCost =
-      (completeDsdDto.laborCost || 0) + (completeDsdDto.assetsCost || 0);
 
     // Update DSD
     await this.prisma.dsd.update({
       where: { id },
       data: {
         endTime,
-        workingHours,
         completedQuantity: completeDsdDto.completedQuantity,
-        unit: completeDsdDto.unit,
-        photoafterUrls: completeDsdDto.photoafterUrls,
-        laborCost: completeDsdDto.laborCost,
-        assetsCost: completeDsdDto.assetsCost,
-        totalCost,
+        photoafterUrl: completeDsdDto.photoafterUrl,
         dsdStatus: DsdStatus.COMPLETED,
         submittedAt: new Date(),
       },
@@ -197,7 +181,7 @@ export class DsdService {
       completeDsdDto.employeeHours.length > 0
     ) {
       for (const empHour of completeDsdDto.employeeHours) {
-        await this.prisma.dsdEmployee.updateMany({
+        await this.prisma.dsdEmployeeTimesheet.updateMany({
           where: {
             dsdId: id,
             employeeId: empHour.employeeId,
@@ -212,15 +196,13 @@ export class DsdService {
     // Update asset hours if provided
     if (completeDsdDto.assetHours && completeDsdDto.assetHours.length > 0) {
       for (const assetHour of completeDsdDto.assetHours) {
-        // Update by assetId or assetCode
-        const whereClause: Prisma.dsdAssetsWhereInput = { dsdId: id };
+        // Update by assetId
+        const whereClause: Prisma.dsdAssetsTimesheetWhereInput = { dsdId: id };
         if (assetHour.assetId) {
           whereClause.assetId = assetHour.assetId;
-        } else if (assetHour.assetCode) {
-          whereClause.assetCode = assetHour.assetCode;
         }
 
-        await this.prisma.dsdAssets.updateMany({
+        await this.prisma.dsdAssetsTimesheet.updateMany({
           where: whereClause,
           data: {
             hoursUsed: assetHour.hoursUsed,
@@ -322,21 +304,16 @@ export class DsdService {
       location: dsd.location,
       startTime: dsd.startTime,
       endTime: dsd.endTime,
-      workingHours: dsd.workingHours,
       completedQuantity: dsd.completedQuantity,
-      unit: dsd.unit,
       dsdStatus: dsd.dsdStatus || DsdStatus.IN_PROGRESS,
       submittedById: dsd.submittedById,
       submittedAt: dsd.submittedAt,
-      laborCost: dsd.laborCost,
-      assetsCost: dsd.assetsCost,
-      totalCost: dsd.totalCost,
       approvedById: dsd.approvedById,
       approvedAt: dsd.approvedAt,
       approverNotes: dsd.approverNotes,
       approvalStatus: dsd.approvalStatus || ApprovalStatus.PENDING,
-      photobeforeUrls: dsd.photobeforeUrls,
-      photoafterUrls: dsd.photoafterUrls,
+      photobeforeUrl: dsd.photobeforeUrl,
+      photoafterUrl: dsd.photoafterUrl,
       activityId: dsd.activityId,
       employees: dsd.employees || [],
       assets: dsd.assets || [],

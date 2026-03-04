@@ -19,24 +19,6 @@ export class DsdEmployeeDto {
   @IsString()
   @IsNotEmpty()
   employeeId: string;
-
-  @ApiProperty({
-    description: 'Name of the employee',
-    example: 'John Doe',
-    required: false,
-  })
-  @IsString()
-  @IsOptional()
-  employeeName?: string;
-
-  @ApiProperty({
-    description: 'Role of the employee',
-    example: 'Foreman',
-    required: false,
-  })
-  @IsString()
-  @IsOptional()
-  role?: string;
 }
 
 /**
@@ -51,24 +33,6 @@ export class DsdAssetDto {
   @IsString()
   @IsOptional()
   assetId?: string;
-
-  @ApiProperty({
-    description: 'Asset code or number',
-    example: 'EXC-2024-001',
-    required: false,
-  })
-  @IsString()
-  @IsOptional()
-  assetCode?: string;
-
-  @ApiProperty({
-    description: 'Name or description of the asset',
-    example: 'Excavator',
-    required: false,
-  })
-  @IsString()
-  @IsOptional()
-  assetName?: string;
 }
 
 /**
@@ -100,7 +64,7 @@ export class CreateDsdDto {
   })
   @IsString()
   @IsOptional()
-  photobeforeUrls?: string;
+  photobeforeUrl?: string;
 
   @ApiProperty({
     description: 'List of employees assigned to this task',

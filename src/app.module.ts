@@ -18,7 +18,9 @@ import { RolesModule } from './roles/roles.module';
 import { PermissionsModule } from './permissions/permissions.module';
 import { ProjectsModule } from './projects/projects.module';
 import { DsdModule } from './dsd/dsd.module';
-import { CumulativeProgressModule } from './cumulative-progress/cumulative-progress.module';
+import { ActivityProgressModule } from './activity-progress/activity-progress.module';
+import { EmployeesModule } from './employees/employees.module';
+import { AssetsModule } from './D365assets/assets.module';
 
 @Module({
   imports: [
@@ -61,7 +63,9 @@ import { CumulativeProgressModule } from './cumulative-progress/cumulative-progr
     DynamicsModule,
     ProjectsModule,
     DsdModule,
-    CumulativeProgressModule,
+    ActivityProgressModule,
+    EmployeesModule,
+    AssetsModule,
   ],
   controllers: [AppController],
   providers: [

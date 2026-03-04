@@ -43,15 +43,6 @@ export class AssetHoursDto {
   assetId?: string;
 
   @ApiProperty({
-    description: 'Asset code',
-    example: 'EXC-2024-001',
-    required: false,
-  })
-  @IsString()
-  @IsOptional()
-  assetCode?: string;
-
-  @ApiProperty({
     description: 'Number of hours the asset was used',
     example: 6.0,
   })
@@ -76,22 +67,13 @@ export class CompleteDsdDto {
   completedQuantity?: number;
 
   @ApiProperty({
-    description: 'Unit of measurement for completed quantity',
-    example: 'm³',
-    required: false,
-  })
-  @IsString()
-  @IsOptional()
-  unit?: string;
-
-  @ApiProperty({
     description: 'URL of the photo taken after completing work',
     example: 'https://storage.example.com/photos/after-123.jpg',
     required: false,
   })
   @IsString()
   @IsOptional()
-  photoafterUrls?: string;
+  photoafterUrl?: string;
 
   @ApiProperty({
     description: 'Employee hours worked',
@@ -114,24 +96,4 @@ export class CompleteDsdDto {
   @Type(() => AssetHoursDto)
   @IsOptional()
   assetHours?: AssetHoursDto[];
-
-  @ApiProperty({
-    description: 'Labor cost for the task',
-    example: 5000.0,
-    required: false,
-  })
-  @IsNumber()
-  @IsOptional()
-  @Min(0)
-  laborCost?: number;
-
-  @ApiProperty({
-    description: 'Assets cost for the task',
-    example: 2500.0,
-    required: false,
-  })
-  @IsNumber()
-  @IsOptional()
-  @Min(0)
-  assetsCost?: number;
 }

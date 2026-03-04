@@ -11,12 +11,6 @@ export class DsdEmployeeResponseDto {
   @ApiProperty({ example: 'EMP-001' })
   employeeId: string;
 
-  @ApiProperty({ example: 'John Doe', required: false })
-  employeeName?: string | null;
-
-  @ApiProperty({ example: 'Foreman', required: false })
-  role?: string | null;
-
   @ApiProperty({ example: 8.5, required: false })
   hoursWorked?: number | null;
 
@@ -33,12 +27,6 @@ export class DsdAssetResponseDto {
 
   @ApiProperty({ example: 'ASSET-001', required: false })
   assetId?: string | null;
-
-  @ApiProperty({ example: 'EXC-2024-001', required: false })
-  assetCode?: string | null;
-
-  @ApiProperty({ example: 'Excavator', required: false })
-  assetName?: string | null;
 
   @ApiProperty({ example: 6.0, required: false })
   hoursUsed?: number | null;
@@ -63,14 +51,8 @@ export class DsdResponseDto {
   @ApiProperty({ required: false })
   endTime?: Date | null;
 
-  @ApiProperty({ example: 8.0, required: false })
-  workingHours?: number | null;
-
   @ApiProperty({ example: 150.5, required: false })
   completedQuantity?: number | null;
-
-  @ApiProperty({ example: 'm³', required: false })
-  unit?: string | null;
 
   @ApiProperty({ enum: DsdStatus, example: DsdStatus.IN_PROGRESS })
   dsdStatus: string;
@@ -80,15 +62,6 @@ export class DsdResponseDto {
 
   @ApiProperty({ required: false })
   submittedAt?: Date | null;
-
-  @ApiProperty({ example: 5000.0, required: false })
-  laborCost?: number | null;
-
-  @ApiProperty({ example: 2500.0, required: false })
-  assetsCost?: number | null;
-
-  @ApiProperty({ example: 7500.0, required: false })
-  totalCost?: number | null;
 
   @ApiProperty({ example: 'user_456', required: false })
   approvedById?: string | null;
@@ -110,13 +83,13 @@ export class DsdResponseDto {
     example: 'https://storage.example.com/before.jpg',
     required: false,
   })
-  photobeforeUrls?: string | null;
+  photobeforeUrl?: string | null;
 
   @ApiProperty({
     example: 'https://storage.example.com/after.jpg',
     required: false,
   })
-  photoafterUrls?: string | null;
+  photoafterUrl?: string | null;
 
   @ApiProperty({ example: 'cmlxw5vx00000r685u6iiimkc' })
   activityId: string;
