@@ -28,17 +28,30 @@ export class ProjectSyncProcessor extends WorkerHost {
     try {
       const startTime = Date.now();
 
-      // Sync project from Dynamics 365
+      // Step 1: Sync project header from Dynamics 365
       // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-      const result = await this.projectsService.syncProjectFromD365(
+      const projectResult = await this.projectsService.syncProjectFromD365(
         projectId,
         dataAreaId,
       );
 
+      // Mark project portion as 50% complete
+      await job.updateProgress(50);
+      await this.projectsService.updateJobStatus(job.id as string, 'ACTIVE', {
+        progress: 50,
+      });
+
+      // Step 2: Sync project activities (tasks & subtasks) from TIProjectPlans
+      const activitiesResult =
+        await this.projectsService.syncProjectActivitiesFromD365(
+          projectId,
+          dataAreaId,
+        );
+
       const duration = Date.now() - startTime;
 
       this.logger.log(
-        `Job ${job.id} completed successfully in ${duration}ms. Project: ${projectId}`,
+        `Job ${job.id} completed successfully in ${duration}ms. Project: ${projectId}, activities: ${activitiesResult.count}`,
       );
 
       // Update job progress to 100%
@@ -61,7 +74,8 @@ export class ProjectSyncProcessor extends WorkerHost {
         duration,
         completedAt: new Date().toISOString(),
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-        data: result,
+        project: projectResult,
+        activities: activitiesResult,
       };
     } catch (error) {
       this.logger.error(

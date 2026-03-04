@@ -89,6 +89,10 @@ export class DynamicsService {
     return this.queryEntity('ProjBudgetLines', query);
   }
 
+  async getProjectTasks(query: DynamicsQueryDto) {
+    return this.queryEntity('ProjectTasks', query);
+  }
+
   async getProjects(query: DynamicsQueryDto) {
     return this.queryEntity('Projects', query);
   }
@@ -112,5 +116,41 @@ export class DynamicsService {
     return this.queryEntity('Employees', query, {
       defaultTop: query.$top ?? 1000,
     });
+  }
+
+  /**
+   * Get Assets (TILeaseTables) for a specific project.
+   * @param projectId - The project ID to filter assets by (CustProjId field)
+   * @returns Assets data from D365 F&O
+   */
+  async getAssets(projectId: string): Promise<DynamicsEntityResponseDto> {
+    this.logger.log(`🚀 [ASSETS] Fetching assets for project: ${projectId}`);
+    this.logger.debug(`[ASSETS] DataAreaId: tm`);
+
+    const filter = `CustProjId eq '${projectId}' and dataAreaId eq 'tm'`;
+    this.logger.debug(`[ASSETS] OData Filter: ${filter}`);
+
+    const result = await this.queryEntity('TILeaseTables', {
+      $filter: filter,
+    });
+
+    this.logger.log(
+      `✅ [ASSETS] Successfully fetched ${result.value?.length ?? 0} assets for project: ${projectId}`,
+    );
+
+    if (result.value?.length === 0) {
+      this.logger.warn(`⚠️ [ASSETS] No assets found. Possible reasons:`);
+      this.logger.warn(
+        `   1) Project ID '${projectId}' doesn't exist in TILeaseTables`,
+      );
+      this.logger.warn(
+        `   2) dataAreaId='tm' might be incorrect for this project`,
+      );
+      this.logger.warn(
+        `   3) Service account might have limited data access (different permissions than your manual test)`,
+      );
+    }
+
+    return result;
   }
 }

@@ -5,13 +5,13 @@ export class ProjectResponseDto {
   id: string;
 
   @ApiProperty()
-  Projectname: string;
+  projectName: string;
 
   @ApiProperty()
   description: string | null;
 
   @ApiProperty()
-  status: boolean;
+  status: string | null;
 
   @ApiProperty()
   startDate: Date | null;
@@ -19,18 +19,33 @@ export class ProjectResponseDto {
   @ApiProperty()
   endDate: Date | null;
 
+  @ApiProperty({ required: false, nullable: true })
+  expectedEndDate?: Date | null;
+
   @ApiProperty()
-  D365ProjectId: string | null;
+  d365ProjectId: string | null;
 
   @ApiProperty()
   projectType: string | null;
 
   @ApiProperty()
-  DataAreaId: string | null;
+  dataAreaId: string | null;
 
   @ApiProperty()
   createdAt: Date;
 
   @ApiProperty()
   updatedAt: Date;
+
+  @ApiProperty({ required: false, nullable: true })
+  location?: string | null;
+
+  @ApiProperty({ required: false, nullable: true })
+  locationCity?: string | null;
+
+  @ApiProperty({ required: false, nullable: true })
+  locationFullAddress?: string | null;
+
+  @ApiProperty({ required: false, nullable: true })
+  customerAccount?: string | null;
 }

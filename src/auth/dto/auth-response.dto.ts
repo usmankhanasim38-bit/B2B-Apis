@@ -1,42 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-
-export class UserResponseDto {
-  @ApiProperty()
-  id: string;
-
-  @ApiProperty()
-  email: string;
-
-  @ApiProperty()
-  firstName: string;
-
-  @ApiProperty()
-  lastName: string;
-
-  @ApiProperty()
-  phone: string | null;
-
-  @ApiProperty()
-  employeeId: string | null;
-
-  @ApiProperty()
-  isActive: boolean;
-
-  @ApiProperty()
-  isSuperAdmin: boolean;
-
-  @ApiProperty()
-  mustChangePassword: boolean;
-
-  @ApiProperty()
-  lastLoginAt: Date | null;
-
-  @ApiProperty()
-  roleId: string;
-
-  @ApiProperty()
-  createdAt: Date;
-}
+import { UserResponseDto } from '../../users/dto/user-response.dto';
 
 export class AuthResponseDto {
   @ApiProperty()

@@ -155,25 +155,73 @@ model AuditLog {
   @@index([createdAt])
   @@map("audit_logs")
 }
-
 model Project {
   id            String   @id @default(cuid())
-  Projectname   String
+  projectName   String
   description   String?
-  status        Boolean  @default(true)
+  status        String?
   startDate     DateTime?
   endDate       DateTime?
-  D365ProjectId String?
+  expectedEndDate DateTime?
+  d365ProjectId String?
   projectType   String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
-  DataAreaId    String?
+  dataAreaId    String?
 
-  @@index([Projectname])
+  // Location fields
+  location          String?    // e.g., "Downtown Dubai"
+  locationCity      String?    // e.g., "DUBAI"
+  locationFullAddress   String?    // Full address from D365
+  customerAccount   String?    // Store for reference
+
+  @@index([projectName])
   @@index([status])
-  @@index([D365ProjectId])
-  @@index([DataAreaId])
+  @@index([d365ProjectId])
+  @@index([dataAreaId])
+  @@index([location])
+  @@index([customerAccount])
   @@map("projects")
+  activities Activity[]
+}
+
+
+model Activity {
+  id                String   @id @default(cuid())
+
+  projectId         String
+  project           Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  // Dynamics fields
+  taskId            String?
+  taskElementId     String   @unique
+  parentTaskId      String?  // ParentTaskElementId from D365
+  activityNumber    String?  // TaskId from ProjectTasks entity
+  outlineLevel      Int?
+  displaySequence   Int?
+  name              String
+  status            String?
+  timeType          String?
+
+  // Optional business fields (BOQ / Budget etc)
+  unit              String?
+  quantity          Float?
+  BOQunitRate          Float?
+  BOQamount            Float?
+  BOQbudgetamount            Float?
+
+  // Self relation (Hierarchy)
+  parentId          String?
+  parent            Activity?  @relation("ActivityHierarchy", fields: [parentId], references: [id])
+  children          Activity[] @relation("ActivityHierarchy")
+
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([projectId])
+  @@index([taskElementId])
+  @@index([parentTaskId])
+  @@map("activities")
 }
 
 model ProjectSyncJob {
@@ -197,4 +245,89 @@ model ProjectSyncJob {
   @@index([createdAt])
   @@index([projectId, dataAreaId])
   @@map("project_sync_jobs")
+}
+
+
+
+model dsd {
+  id           String    @id @default(cuid())
+  startTime    DateTime? // When task starts
+  endTime      DateTime? // When task ends
+  dsdStatus    String    @default("IN_PROGRESS") // Status: IN_PROGRESS, COMPLETED, PENDING_APPROVAL, APPROVED
+  submittedById String?   // User ID of the foreman who submitted the DSD for approval 
+  submittedAt DateTime? // When the DSD was submitted for approval
+  completedQuantity Float?   // Quantity of work completed 
+
+   //Project manager approval fields
+   approvedById String?   // User ID of the approver
+   approvedAt DateTime?   // When the DSD was approved
+   approverNotes String?   // Any notes from the approver regarding the approval
+
+    // photos 
+    photobeforeUrl String?   // URL to photo taken before the work started
+    photoafterUrl String?   // URL to photo taken after the work completed
+
+    activityId String  // FK to Activity (sub-activity/task) that this DSD is associated with
+    createdAt    DateTime  @default(now())
+    updatedAt    DateTime  @updatedAt
+
+  @@index([id])
+  @@map("dsd")
+}
+
+
+model dsdEmployeeTimesheet {
+  id         String   @id @default(cuid())
+  dsdId      String  //FK to DSD
+  employeeId String  //FK to Employee
+  hoursWorked Float?   // Number of hours worked by the employee on the DSD task
+  createdAt  DateTime @default(now())
+  @@index([dsdId])    
+  @@index([employeeId])
+  @@map("dsd_employees")
+}
+
+model dsdAssetsTimesheet {
+  id         String   @id @default(cuid())
+  dsdId      String  //FK to DSD
+  assetId    String?  //FK to Asset // Store asset ID for reference (can be fetched from D365 or asset management system)
+  hoursUsed Float?   // Number of hours the asset was used on the DSD task (for equipment) or quantity used (for materials)
+  createdAt  DateTime @default(now())
+  @@index([dsdId])
+  @@map("dsd_assets")
+}
+
+
+
+model activityProgress {
+  id         String   @id @default(cuid())
+  activityId String
+  workDoneQuantity String?   // Description of the work completed
+  comment String?   // Any notes from the Quantity Surveyor regarding the validation
+  photoUrl String?   // URLs to photos taken before the work started
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+
+model employee {
+  id           String   @id @default(cuid())
+  employeeId   String   @unique
+  firstName    String
+  lastName     String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  @@index([employeeId])
+  @@map("employees")
+}
+
+model asset {
+  id           String   @id @default(cuid())
+  assetId      String   @unique
+  assetCode    String?  // Store asset code or number for reference
+  assetName    String?  // Name or description of the asset
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  @@index([assetId])
+  @@map("assets")
 }

@@ -17,6 +17,10 @@ import { UsersModule } from './users/users.module';
 import { RolesModule } from './roles/roles.module';
 import { PermissionsModule } from './permissions/permissions.module';
 import { ProjectsModule } from './projects/projects.module';
+import { DsdModule } from './dsd/dsd.module';
+import { ActivityProgressModule } from './activity-progress/activity-progress.module';
+import { EmployeesModule } from './employees/employees.module';
+import { AssetsModule } from './D365assets/assets.module';
 
 @Module({
   imports: [
@@ -58,6 +62,10 @@ import { ProjectsModule } from './projects/projects.module';
     HealthModule,
     DynamicsModule,
     ProjectsModule,
+    DsdModule,
+    ActivityProgressModule,
+    EmployeesModule,
+    AssetsModule,
   ],
   controllers: [AppController],
   providers: [

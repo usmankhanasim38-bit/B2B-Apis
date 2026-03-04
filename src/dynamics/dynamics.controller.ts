@@ -111,6 +111,22 @@ export class DynamicsController {
     return this.dynamicsService.getEmployees(query);
   }
 
+  @Get('entities/assets/:projectId')
+  @ApiOperation({
+    summary: 'Get Assets (TILeaseTables) for a specific project',
+    description:
+      'Retrieves asset/lease information from D365 F&O filtered by project ID. DataAreaId is fixed to "tm".',
+  })
+  @ApiOkResponse({
+    type: DynamicsEntityResponseDto,
+    description: 'Assets data retrieved successfully',
+  })
+  async getAssets(
+    @Param('projectId') projectId: string,
+  ): Promise<DynamicsEntityResponseDto> {
+    return this.dynamicsService.getAssets(projectId);
+  }
+
   // ==================== Generic entity endpoints ====================
 
   @Get(':entityName/:recordId')

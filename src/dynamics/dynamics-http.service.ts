@@ -106,27 +106,51 @@ export class DynamicsHttpService {
     const token = await this.authService.getAccessToken();
     const url = `${this.baseUrl}/data/${entityName}`;
 
-    const params: Record<string, string | number | boolean> = {};
-    if (queryOptions?.$filter) params['$filter'] = queryOptions.$filter;
-    if (queryOptions?.$select) params['$select'] = queryOptions.$select;
-    if (queryOptions?.$top !== undefined) params['$top'] = queryOptions.$top;
-    if (queryOptions?.$skip !== undefined) params['$skip'] = queryOptions.$skip;
-    if (queryOptions?.$orderby) params['$orderby'] = queryOptions.$orderby;
-    if (queryOptions?.$count) params['$count'] = true;
-
     this.logger.debug(
-      `Querying D365 entity: ${entityName} with params: ${JSON.stringify(params)}`,
+      `[HTTP] Original query options: ${JSON.stringify(queryOptions, null, 2)}`,
     );
 
-    const { data } = await firstValueFrom(
+    // Build query string manually with proper encoding
+    const queryParts: string[] = [];
+    if (queryOptions?.$filter) {
+      // Manually encode the filter value, ensuring quotes are encoded as %27
+      const encodedFilter = queryOptions.$filter
+        .replace(/ /g, '%20')
+        .replace(/'/g, '%27');
+      this.logger.debug(`[HTTP] Original filter: ${queryOptions.$filter}`);
+      this.logger.debug(`[HTTP] Encoded filter: ${encodedFilter}`);
+      queryParts.push(`$filter=${encodedFilter}`);
+    }
+    if (queryOptions?.$select) {
+      queryParts.push(`$select=${encodeURIComponent(queryOptions.$select)}`);
+    }
+    if (queryOptions?.$top !== undefined) {
+      queryParts.push(`$top=${queryOptions.$top}`);
+    }
+    if (queryOptions?.$skip !== undefined) {
+      queryParts.push(`$skip=${queryOptions.$skip}`);
+    }
+    if (queryOptions?.$orderby) {
+      queryParts.push(`$orderby=${encodeURIComponent(queryOptions.$orderby)}`);
+    }
+    if (queryOptions?.$count) {
+      queryParts.push(`$count=true`);
+    }
+
+    const fullUrl =
+      queryParts.length > 0 ? `${url}?${queryParts.join('&')}` : url;
+
+    this.logger.log(`🌐 [HTTP] Full URL being called: ${fullUrl}`);
+    this.logger.debug(`[HTTP] Token prefix: ${token.substring(0, 20)}...`);
+
+    const response = await firstValueFrom(
       this.httpService
-        .get<ODataResponse>(url, {
+        .get<ODataResponse>(fullUrl, {
           headers: {
             Authorization: `Bearer ${token}`,
             Accept: 'application/json',
             'Content-Type': 'application/json',
           },
-          params,
           timeout: this.timeout,
         })
         .pipe(
@@ -142,16 +166,32 @@ export class DynamicsHttpService {
           catchError((error: AxiosError) => {
             this.logger.error(
               `Failed to query D365 entity ${entityName}: ${error.message}`,
-              error.stack,
+            );
+            this.logger.error(`Response status: ${error.response?.status}`);
+            this.logger.error(
+              `Response data: ${JSON.stringify(error.response?.data)}`,
             );
             throw error;
           }),
         ),
     );
 
-    this.logger.debug(
-      `Fetched ${data.value?.length ?? 0} records from D365 entity: ${entityName}`,
+    const { data, status, headers } = response;
+
+    this.logger.log(
+      `✅ [HTTP] Response Status: ${status}, Records: ${data.value?.length ?? 0} from ${entityName}`,
     );
+    this.logger.debug(`[HTTP] Response headers: ${JSON.stringify(headers)}`);
+    this.logger.debug(
+      `[HTTP] Raw response data: ${JSON.stringify(data, null, 2)}`,
+    );
+
+    if (data.value?.length === 0) {
+      this.logger.warn(`⚠️ [HTTP] Empty result set for URL: ${url}`);
+      this.logger.warn(
+        `[HTTP] This could indicate: auth issue, wrong filter, or no matching data`,
+      );
+    }
 
     return data;
   }
