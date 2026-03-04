@@ -19,6 +19,9 @@ export class ProjectResponseDto {
   @ApiProperty()
   endDate: Date | null;
 
+  @ApiProperty({ required: false, nullable: true })
+  expectedEndDate?: Date | null;
+
   @ApiProperty()
   d365ProjectId: string | null;
 

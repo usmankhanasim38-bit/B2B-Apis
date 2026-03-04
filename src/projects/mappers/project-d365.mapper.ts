@@ -6,6 +6,9 @@ export interface D365ProjectData {
   Status?: string;
   StartDate?: string;
   EndDate?: string;
+  StartDate1?: string; // Actual start date from D365
+  EndDate1?: string; // Actual end date from D365
+  ProjectedEndDate?: string; // Expected/projected end date from D365
   Type?: string;
   ProjectType?: string;
   dataAreaId?: string;
@@ -19,6 +22,7 @@ export interface LocalProjectData {
   status: string | null;
   startDate: Date | null;
   endDate: Date | null;
+  expectedEndDate: Date | null; // Mapped from ProjectedEndDate
   d365ProjectId: string;
   projectType: string | null;
   dataAreaId: string;
@@ -43,8 +47,9 @@ export class ProjectD365Mapper {
       projectName: projectName,
       description: this.mapDescription(d365Project.Description),
       status: this.mapStatus(d365Project.Status),
-      startDate: this.mapDate(d365Project.StartDate),
-      endDate: this.mapDate(d365Project.EndDate),
+      startDate: this.mapDate(d365Project.StartDate1 || d365Project.StartDate),
+      endDate: this.mapDate(d365Project.EndDate1 || d365Project.EndDate),
+      expectedEndDate: this.mapDate(d365Project.ProjectedEndDate),
       d365ProjectId: projectId,
       projectType: this.mapProjectType(d365Project),
       dataAreaId: dataAreaId,

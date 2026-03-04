@@ -153,6 +153,7 @@ export class ProjectsService {
               status: enrichedData.status,
               startDate: enrichedData.startDate,
               endDate: enrichedData.endDate,
+              expectedEndDate: enrichedData.expectedEndDate ?? null,
               projectType: enrichedData.projectType,
               location: enrichedData.location,
               locationCity: enrichedData.locationCity,

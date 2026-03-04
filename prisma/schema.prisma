@@ -162,6 +162,7 @@ model Project {
   status        String?
   startDate     DateTime?
   endDate       DateTime?
+  expectedEndDate DateTime?
   d365ProjectId String?
   projectType   String?
   createdAt     DateTime @default(now())
