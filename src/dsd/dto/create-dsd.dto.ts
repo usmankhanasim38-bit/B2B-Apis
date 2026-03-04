@@ -49,15 +49,6 @@ export class CreateDsdDto {
   activityId: string;
 
   @ApiProperty({
-    description: 'Location where the work is being performed',
-    example: 'Downtown Dubai',
-    required: false,
-  })
-  @IsString()
-  @IsOptional()
-  location?: string;
-
-  @ApiProperty({
     description: 'URL of the photo taken before starting work',
     example: 'https://storage.example.com/photos/before-123.jpg',
     required: false,

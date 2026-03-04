@@ -33,7 +33,7 @@ export class DsdController {
   @ApiOperation({
     summary: 'Create new DSD record',
     description:
-      'Creates a new Daily Site Diary record when foreman starts working. Records start time, location, assigned employees and assets, and before photo.',
+      'Creates a new Daily Site Diary record when foreman starts working. Records start time, assigned employees and assets, and before photo.',
   })
   @ApiResponse({
     status: HttpStatus.CREATED,

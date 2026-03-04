@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { DsdStatus, ApprovalStatus } from '../../common/enums';
+import { DsdStatus } from '../../common/enums';
 
 /**
  * DTO for DSD employee response
@@ -42,9 +42,6 @@ export class DsdResponseDto {
   @ApiProperty({ example: 'cmlxw5vx00000r685u6iiimkc' })
   id: string;
 
-  @ApiProperty({ example: 'Downtown Dubai', required: false })
-  location?: string | null;
-
   @ApiProperty({ required: false })
   startTime?: Date | null;
 
@@ -71,13 +68,6 @@ export class DsdResponseDto {
 
   @ApiProperty({ example: 'Good work', required: false })
   approverNotes?: string | null;
-
-  @ApiProperty({
-    enum: ApprovalStatus,
-    example: ApprovalStatus.PENDING,
-    required: false,
-  })
-  approvalStatus?: string | null;
 
   @ApiProperty({
     example: 'https://storage.example.com/before.jpg',

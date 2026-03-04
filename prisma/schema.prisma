@@ -250,25 +250,17 @@ model ProjectSyncJob {
 
 model dsd {
   id           String    @id @default(cuid())
-   //-- START 
-  location     String?   // e.g., "Downtown Dubai"
   startTime    DateTime? // When task starts
   endTime      DateTime? // When task ends
-  //DSD status tracking
-   dsdStatus String?   // e.g., In progress, Completed
-   //-- TASK END 
-   submittedById String?   // User ID of the foreman who submitted the DSD for approval 
-   submittedAt DateTime? // When the DSD was submitted for approval
-   completedQuantity Float?   // Quantity of work completed 
-   
+  dsdStatus    String    @default("IN_PROGRESS") // Status: IN_PROGRESS, COMPLETED, PENDING_APPROVAL, APPROVED
+  submittedById String?   // User ID of the foreman who submitted the DSD for approval 
+  submittedAt DateTime? // When the DSD was submitted for approval
+  completedQuantity Float?   // Quantity of work completed 
+
    //Project manager approval fields
    approvedById String?   // User ID of the approver
    approvedAt DateTime?   // When the DSD was approved
    approverNotes String?   // Any notes from the approver regarding the approval
-   approvalStatus String?   // e.g., "APPROVED", "REJECTED", "PENDING"
-   // employee relations
-    employees dsdEmployeeTimesheet[] // Employees assigned to this DSD task
-    assets dsdAssetsTimesheet[] // Assets assigned to this DSD task 
 
     // photos 
     photobeforeUrl String?   // URL to photo taken before the work started
@@ -289,8 +281,6 @@ model dsdEmployeeTimesheet {
   employeeId String  //FK to Employee
   hoursWorked Float?   // Number of hours worked by the employee on the DSD task
   createdAt  DateTime @default(now())
-  //relation to DSD
-  dsd        dsd      @relation(fields: [dsdId], references: [id], onDelete: Cascade)
   @@index([dsdId])    
   @@index([employeeId])
   @@map("dsd_employees")
@@ -302,8 +292,6 @@ model dsdAssetsTimesheet {
   assetId    String?  //FK to Asset // Store asset ID for reference (can be fetched from D365 or asset management system)
   hoursUsed Float?   // Number of hours the asset was used on the DSD task (for equipment) or quantity used (for materials)
   createdAt  DateTime @default(now())
-  //relation to DSD
-  dsd        dsd      @relation(fields: [dsdId], references: [id], onDelete: Cascade)
   @@index([dsdId])
   @@map("dsd_assets")
 }

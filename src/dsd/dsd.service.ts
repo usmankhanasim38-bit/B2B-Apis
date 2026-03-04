@@ -13,7 +13,7 @@ import {
   DsdFilterDto,
   DsdResponseDto,
 } from './dto';
-import { DsdStatus, ApprovalStatus } from '../common/enums';
+import { DsdStatus } from '../common/enums';
 
 @Injectable()
 export class DsdService {
@@ -46,35 +46,48 @@ export class DsdService {
       );
     }
 
-    // Create DSD with employees and assets
+    // Create DSD first
     const dsd = await this.prisma.dsd.create({
       data: {
         activityId: createDsdDto.activityId,
-        location: createDsdDto.location,
         photobeforeUrl: createDsdDto.photobeforeUrl,
         startTime: new Date(),
         dsdStatus: DsdStatus.IN_PROGRESS,
-        approvalStatus: ApprovalStatus.PENDING,
         submittedById: userId,
-        employees: {
-          create: createDsdDto.employees?.map((emp) => ({
-            employeeId: emp.employeeId,
-          })),
-        },
-        assets: {
-          create: createDsdDto.assets?.map((asset) => ({
-            assetId: asset.assetId,
-          })),
-        },
-      },
-      include: {
-        employees: true,
-        assets: true,
       },
     });
 
+    // Create employees if provided
+    if (createDsdDto.employees && createDsdDto.employees.length > 0) {
+      await this.prisma.dsdEmployeeTimesheet.createMany({
+        data: createDsdDto.employees.map((emp) => ({
+          dsdId: dsd.id,
+          employeeId: emp.employeeId,
+        })),
+      });
+    }
+
+    // Create assets if provided
+    if (createDsdDto.assets && createDsdDto.assets.length > 0) {
+      await this.prisma.dsdAssetsTimesheet.createMany({
+        data: createDsdDto.assets.map((asset) => ({
+          dsdId: dsd.id,
+          assetId: asset.assetId,
+        })),
+      });
+    }
+
     this.logger.log(`DSD created successfully with ID: ${dsd.id}`);
-    return this.mapToDsdResponseDto(dsd);
+
+    // Fetch employees and assets for response
+    const employees = await this.prisma.dsdEmployeeTimesheet.findMany({
+      where: { dsdId: dsd.id },
+    });
+    const assets = await this.prisma.dsdAssetsTimesheet.findMany({
+      where: { dsdId: dsd.id },
+    });
+
+    return this.mapToDsdResponseDto(dsd, employees, assets);
   }
 
   /**
@@ -93,16 +106,25 @@ export class DsdService {
 
     const dsds = await this.prisma.dsd.findMany({
       where,
-      include: {
-        employees: true,
-        assets: true,
-      },
       orderBy: {
         createdAt: 'desc',
       },
     });
 
-    return dsds.map((dsd) => this.mapToDsdResponseDto(dsd));
+    // Manually fetch employees and assets for each DSD
+    const results = await Promise.all(
+      dsds.map(async (dsd) => {
+        const employees = await this.prisma.dsdEmployeeTimesheet.findMany({
+          where: { dsdId: dsd.id },
+        });
+        const assets = await this.prisma.dsdAssetsTimesheet.findMany({
+          where: { dsdId: dsd.id },
+        });
+        return this.mapToDsdResponseDto(dsd, employees, assets);
+      }),
+    );
+
+    return results;
   }
 
   /**
@@ -115,17 +137,21 @@ export class DsdService {
 
     const dsd = await this.prisma.dsd.findUnique({
       where: { id },
-      include: {
-        employees: true,
-        assets: true,
-      },
     });
 
     if (!dsd) {
       throw new NotFoundException(`DSD with ID ${id} not found`);
     }
 
-    return this.mapToDsdResponseDto(dsd);
+    // Manually fetch employees and assets
+    const employees = await this.prisma.dsdEmployeeTimesheet.findMany({
+      where: { dsdId: id },
+    });
+    const assets = await this.prisma.dsdAssetsTimesheet.findMany({
+      where: { dsdId: id },
+    });
+
+    return this.mapToDsdResponseDto(dsd, employees, assets);
   }
 
   /**
@@ -143,35 +169,32 @@ export class DsdService {
     // Check if DSD exists and is in progress
     const existingDsd = await this.prisma.dsd.findUnique({
       where: { id },
-      include: {
-        employees: true,
-        assets: true,
-      },
     });
 
     if (!existingDsd) {
       throw new NotFoundException(`DSD with ID ${id} not found`);
     }
 
-    if (existingDsd.dsdStatus === DsdStatus.COMPLETED) {
-      throw new BadRequestException('DSD is already completed');
+    if (
+      (existingDsd.dsdStatus as DsdStatus) === DsdStatus.PENDING_APPROVAL ||
+      (existingDsd.dsdStatus as DsdStatus) === DsdStatus.APPROVED
+    ) {
+      throw new BadRequestException(
+        'DSD is already completed and submitted for approval',
+      );
     }
 
     const endTime = new Date();
 
-    // Update DSD
+    // Update DSD and submit for approval
     await this.prisma.dsd.update({
       where: { id },
       data: {
         endTime,
         completedQuantity: completeDsdDto.completedQuantity,
         photoafterUrl: completeDsdDto.photoafterUrl,
-        dsdStatus: DsdStatus.COMPLETED,
+        dsdStatus: DsdStatus.PENDING_APPROVAL,
         submittedAt: new Date(),
-      },
-      include: {
-        employees: true,
-        assets: true,
       },
     });
 
@@ -214,14 +237,17 @@ export class DsdService {
     // Fetch updated DSD with all relationships
     const finalDsd = await this.prisma.dsd.findUnique({
       where: { id },
-      include: {
-        employees: true,
-        assets: true,
-      },
+    });
+
+    const employees = await this.prisma.dsdEmployeeTimesheet.findMany({
+      where: { dsdId: id },
+    });
+    const assets = await this.prisma.dsdAssetsTimesheet.findMany({
+      where: { dsdId: id },
     });
 
     this.logger.log(`DSD completed successfully with ID: ${id}`);
-    return this.mapToDsdResponseDto(finalDsd!);
+    return this.mapToDsdResponseDto(finalDsd!, employees, assets);
   }
 
   /**
@@ -236,35 +262,20 @@ export class DsdService {
     approveDsdDto: ApproveDsdDto,
     userId: string,
   ): Promise<DsdResponseDto> {
-    this.logger.log(
-      `Approving DSD with ID: ${id} with status: ${approveDsdDto.approvalStatus}`,
-    );
+    this.logger.log(`Approving DSD with ID: ${id}`);
 
-    // Check if DSD exists and is completed
+    // Check if DSD exists and is pending approval
     const existingDsd = await this.prisma.dsd.findUnique({
       where: { id },
-      include: {
-        employees: true,
-        assets: true,
-      },
     });
 
     if (!existingDsd) {
       throw new NotFoundException(`DSD with ID ${id} not found`);
     }
 
-    if (existingDsd.dsdStatus !== DsdStatus.COMPLETED) {
+    if ((existingDsd.dsdStatus as DsdStatus) !== DsdStatus.PENDING_APPROVAL) {
       throw new BadRequestException(
-        'DSD must be completed before it can be approved',
-      );
-    }
-
-    if (
-      existingDsd.approvalStatus === ApprovalStatus.APPROVED ||
-      existingDsd.approvalStatus === ApprovalStatus.REJECTED
-    ) {
-      throw new BadRequestException(
-        `DSD has already been ${existingDsd.approvalStatus.toLowerCase()}`,
+        'DSD must be in PENDING_APPROVAL status before it can be approved',
       );
     }
 
@@ -272,36 +283,39 @@ export class DsdService {
     const updatedDsd = await this.prisma.dsd.update({
       where: { id },
       data: {
-        approvalStatus: approveDsdDto.approvalStatus,
+        dsdStatus: DsdStatus.APPROVED,
         approverNotes: approveDsdDto.approverNotes,
         approvedById: userId,
         approvedAt: new Date(),
       },
-      include: {
-        employees: true,
-        assets: true,
-      },
     });
 
-    this.logger.log(
-      `DSD ${approveDsdDto.approvalStatus.toLowerCase()} successfully with ID: ${id}`,
-    );
-    return this.mapToDsdResponseDto(updatedDsd);
+    // Manually fetch employees and assets
+    const employees = await this.prisma.dsdEmployeeTimesheet.findMany({
+      where: { dsdId: id },
+    });
+    const assets = await this.prisma.dsdAssetsTimesheet.findMany({
+      where: { dsdId: id },
+    });
+
+    this.logger.log(`DSD approved successfully with ID: ${id}`);
+    return this.mapToDsdResponseDto(updatedDsd, employees, assets);
   }
 
   /**
    * Map Prisma DSD object to DsdResponseDto
    * @param dsd - Prisma DSD object
+   * @param employees - Array of employee timesheet records
+   * @param assets - Array of asset timesheet records
    * @returns DsdResponseDto
    */
   private mapToDsdResponseDto(
-    dsd: Prisma.dsdGetPayload<{
-      include: { employees: true; assets: true };
-    }>,
+    dsd: Prisma.dsdGetPayload<Record<string, never>>,
+    employees: Prisma.dsdEmployeeTimesheetGetPayload<Record<string, never>>[],
+    assets: Prisma.dsdAssetsTimesheetGetPayload<Record<string, never>>[],
   ): DsdResponseDto {
     return {
       id: dsd.id,
-      location: dsd.location,
       startTime: dsd.startTime,
       endTime: dsd.endTime,
       completedQuantity: dsd.completedQuantity,
@@ -311,12 +325,11 @@ export class DsdService {
       approvedById: dsd.approvedById,
       approvedAt: dsd.approvedAt,
       approverNotes: dsd.approverNotes,
-      approvalStatus: dsd.approvalStatus || ApprovalStatus.PENDING,
       photobeforeUrl: dsd.photobeforeUrl,
       photoafterUrl: dsd.photoafterUrl,
       activityId: dsd.activityId,
-      employees: dsd.employees || [],
-      assets: dsd.assets || [],
+      employees: employees || [],
+      assets: assets || [],
       createdAt: dsd.createdAt,
       updatedAt: dsd.updatedAt,
     };
