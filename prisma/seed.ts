@@ -662,6 +662,106 @@ async function createMockEmployees(roles: RolesResult) {
   return createdEmployees;
 }
 
+async function createEmployeesTable() {
+  console.log('Creating employees table records...');
+
+  const mockEmployees = [
+    {
+      employeeId: 'D365-EMP001',
+      firstName: 'Ahmed',
+      lastName: 'Al-Farsi',
+    },
+    {
+      employeeId: 'D365-EMP002',
+      firstName: 'Sara',
+      lastName: 'Al-Hinai',
+    },
+    {
+      employeeId: 'D365-EMP003',
+      firstName: 'Khalid',
+      lastName: 'Al-Maamari',
+    },
+    {
+      employeeId: 'D365-EMP004',
+      firstName: 'Fatima',
+      lastName: 'Al-Suleimani',
+    },
+    {
+      employeeId: 'D365-EMP005',
+      firstName: 'Mohammed',
+      lastName: 'Al-Busaidi',
+    },
+  ];
+
+  const createdEmployees = await Promise.all(
+    mockEmployees.map((employee) =>
+      prisma.employee.upsert({
+        where: { employeeId: employee.employeeId },
+        update: {},
+        create: {
+          employeeId: employee.employeeId,
+          firstName: employee.firstName,
+          lastName: employee.lastName,
+        },
+      }),
+    ),
+  );
+
+  console.log(
+    `✓ Created ${createdEmployees.length} employees in employees table`,
+  );
+  return createdEmployees;
+}
+
+async function createAssetsTable() {
+  console.log('Creating assets table records...');
+
+  const mockAssets = [
+    {
+      assetId: 'D365-AST001',
+      assetCode: 'CRANE-001',
+      assetName: 'Tower Crane - Liebherr 630 EC-H',
+    },
+    {
+      assetId: 'D365-AST002',
+      assetCode: 'EXCAVATOR-001',
+      assetName: 'Hydraulic Excavator - Caterpillar 320',
+    },
+    {
+      assetId: 'D365-AST003',
+      assetCode: 'LOADER-001',
+      assetName: 'Wheel Loader - Volvo L120H',
+    },
+    {
+      assetId: 'D365-AST004',
+      assetCode: 'MIXER-001',
+      assetName: 'Concrete Mixer Truck - Mercedes-Benz',
+    },
+    {
+      assetId: 'D365-AST005',
+      assetCode: 'GENERATOR-001',
+      assetName: 'Diesel Generator - Cummins 500 KVA',
+    },
+  ];
+
+  const createdAssets = await Promise.all(
+    mockAssets.map((asset) =>
+      prisma.asset.upsert({
+        where: { assetId: asset.assetId },
+        update: {},
+        create: {
+          assetId: asset.assetId,
+          assetCode: asset.assetCode,
+          assetName: asset.assetName,
+        },
+      }),
+    ),
+  );
+
+  console.log(`✓ Created ${createdAssets.length} assets in assets table`);
+  return createdAssets;
+}
+
 async function main() {
   console.log('🌱 Starting database seed...\n');
 
@@ -670,6 +770,8 @@ async function main() {
     const roles = await createRoles(permissions);
     await createSuperAdmin(roles.superAdminRole);
     const employees = await createMockEmployees(roles);
+    const employeesTable = await createEmployeesTable();
+    const assetsTable = await createAssetsTable();
 
     console.log('\n✅ Database seeded successfully!');
     console.log('\n📋 Summary:');
@@ -677,6 +779,10 @@ async function main() {
     console.log('   - 7 roles created');
     console.log('   - 1 super admin created');
     console.log(`   - ${employees.length} mock employees created`);
+    console.log(
+      `   - ${employeesTable.length} employees table records created`,
+    );
+    console.log(`   - ${assetsTable.length} assets table records created`);
     console.log('\n🔑 Login credentials:');
     console.log('   Email: admin@tanseeq.com');
     console.log('   Password: Tanseeq@2024');

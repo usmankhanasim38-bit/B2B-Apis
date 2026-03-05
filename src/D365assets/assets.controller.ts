@@ -1,15 +1,7 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Body,
-  Param,
-  HttpCode,
-  HttpStatus,
-} from '@nestjs/common';
+import { Controller, Get, Param, HttpStatus } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam } from '@nestjs/swagger';
 import { AssetsService } from './assets.service';
-import { CreateAssetDto, AssetResponseDto } from './dto';
+import { AssetResponseDto } from './dto';
 import { Public } from '../auth/decorators';
 import { ApiResponseDto } from '../common/dto';
 
@@ -17,37 +9,6 @@ import { ApiResponseDto } from '../common/dto';
 @Controller('assets')
 export class AssetsController {
   constructor(private readonly assetsService: AssetsService) {}
-
-  @Post()
-  @Public()
-  @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({
-    summary: 'Create a new asset',
-    description: 'Creates a new asset record in the system.',
-  })
-  @ApiResponse({
-    status: HttpStatus.CREATED,
-    description: 'Asset created successfully',
-    type: AssetResponseDto,
-  })
-  @ApiResponse({
-    status: HttpStatus.CONFLICT,
-    description: 'Asset with this ID already exists',
-  })
-  @ApiResponse({
-    status: HttpStatus.BAD_REQUEST,
-    description: 'Invalid request data',
-  })
-  async createAsset(
-    @Body() dto: CreateAssetDto,
-  ): Promise<ApiResponseDto<AssetResponseDto>> {
-    const asset = await this.assetsService.createAsset(dto);
-    return new ApiResponseDto(
-      HttpStatus.CREATED,
-      'Asset created successfully',
-      asset,
-    );
-  }
 
   @Get()
   @Public()

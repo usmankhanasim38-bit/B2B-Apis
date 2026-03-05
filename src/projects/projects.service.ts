@@ -561,6 +561,13 @@ export class ProjectsService {
         projectId: project.id,
         outlineLevel: 1,
       },
+      select: {
+        id: true,
+        name: true,
+        unit: true,
+        activityNumber: true,
+        quantity: true,
+      },
       orderBy: [{ displaySequence: 'asc' }],
     });
 
@@ -614,6 +621,16 @@ export class ProjectsService {
       where: {
         outlineLevel: { gt: 1 },
         parentId: mainTaskId,
+      },
+      select: {
+        id: true,
+        name: true,
+        unit: true,
+        activityNumber: true,
+        quantity: true,
+        BOQamount: true,
+        BOQbudgetamount: true,
+        BOQunitRate: true,
       },
       orderBy: [{ outlineLevel: 'asc' }, { displaySequence: 'asc' }],
     }) as Promise<unknown[]>;

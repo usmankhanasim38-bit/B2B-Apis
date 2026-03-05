@@ -1,15 +1,7 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Body,
-  Param,
-  HttpCode,
-  HttpStatus,
-} from '@nestjs/common';
+import { Controller, Get, Param, HttpStatus } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam } from '@nestjs/swagger';
 import { EmployeesService } from './employees.service';
-import { CreateEmployeeDto, EmployeeResponseDto } from './dto';
+import { EmployeeResponseDto } from './dto';
 import { Public } from '../auth/decorators';
 import { ApiResponseDto } from '../common/dto';
 
@@ -17,37 +9,6 @@ import { ApiResponseDto } from '../common/dto';
 @Controller('employees')
 export class EmployeesController {
   constructor(private readonly employeesService: EmployeesService) {}
-
-  @Post()
-  @Public()
-  @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({
-    summary: 'Create a new employee',
-    description: 'Creates a new employee record in the system.',
-  })
-  @ApiResponse({
-    status: HttpStatus.CREATED,
-    description: 'Employee created successfully',
-    type: EmployeeResponseDto,
-  })
-  @ApiResponse({
-    status: HttpStatus.CONFLICT,
-    description: 'Employee with this ID already exists',
-  })
-  @ApiResponse({
-    status: HttpStatus.BAD_REQUEST,
-    description: 'Invalid request data',
-  })
-  async createEmployee(
-    @Body() dto: CreateEmployeeDto,
-  ): Promise<ApiResponseDto<EmployeeResponseDto>> {
-    const employee = await this.employeesService.createEmployee(dto);
-    return new ApiResponseDto(
-      HttpStatus.CREATED,
-      'Employee created successfully',
-      employee,
-    );
-  }
 
   @Get()
   @Public()
