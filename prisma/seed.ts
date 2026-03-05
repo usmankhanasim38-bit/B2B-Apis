@@ -120,9 +120,47 @@ async function createPermissions() {
     },
     {
       resource: 'projects',
+      action: 'manage',
+      category: 'project_management',
+      description: 'Full project management access',
+    },
+    {
+      resource: 'projects',
       action: 'assign_resources',
       category: 'project_management',
       description: 'Assign resources to projects',
+    },
+
+    // Approvals Management
+    {
+      resource: 'approvals',
+      action: 'read',
+      category: 'approvals',
+      description: 'View approvals',
+    },
+    {
+      resource: 'approvals',
+      action: 'create',
+      category: 'approvals',
+      description: 'Create approvals',
+    },
+    {
+      resource: 'approvals',
+      action: 'update',
+      category: 'approvals',
+      description: 'Update approvals',
+    },
+    {
+      resource: 'approvals',
+      action: 'approve',
+      category: 'approvals',
+      description: 'Approve items',
+    },
+    {
+      resource: 'approvals',
+      action: 'reject',
+      category: 'approvals',
+      description: 'Reject items',
     },
 
     // DSD Management (Daily Site Diary)
@@ -157,6 +195,84 @@ async function createPermissions() {
       description: 'Reject DSDs',
     },
 
+    // Employee Management
+    {
+      resource: 'employees',
+      action: 'create',
+      category: 'employee_management',
+      description: 'Create employees',
+    },
+    {
+      resource: 'employees',
+      action: 'read',
+      category: 'employee_management',
+      description: 'View employees',
+    },
+    {
+      resource: 'employees',
+      action: 'update',
+      category: 'employee_management',
+      description: 'Update employees',
+    },
+    {
+      resource: 'employees',
+      action: 'delete',
+      category: 'employee_management',
+      description: 'Delete employees',
+    },
+
+    // Asset Management
+    {
+      resource: 'assets',
+      action: 'create',
+      category: 'asset_management',
+      description: 'Create assets',
+    },
+    {
+      resource: 'assets',
+      action: 'read',
+      category: 'asset_management',
+      description: 'View assets',
+    },
+    {
+      resource: 'assets',
+      action: 'update',
+      category: 'asset_management',
+      description: 'Update assets',
+    },
+    {
+      resource: 'assets',
+      action: 'delete',
+      category: 'asset_management',
+      description: 'Delete assets',
+    },
+
+    // Activity Progress Management
+    {
+      resource: 'activity_progress',
+      action: 'create',
+      category: 'progress_tracking',
+      description: 'Create activity progress records',
+    },
+    {
+      resource: 'activity_progress',
+      action: 'read',
+      category: 'progress_tracking',
+      description: 'View activity progress',
+    },
+    {
+      resource: 'activity_progress',
+      action: 'update',
+      category: 'progress_tracking',
+      description: 'Update activity progress',
+    },
+    {
+      resource: 'activity_progress',
+      action: 'delete',
+      category: 'progress_tracking',
+      description: 'Delete activity progress',
+    },
+
     // Resource Management
     {
       resource: 'resources',
@@ -180,6 +296,12 @@ async function createPermissions() {
     // Reporting
     {
       resource: 'reports',
+      action: 'read',
+      category: 'reporting',
+      description: 'View reports',
+    },
+    {
+      resource: 'reports',
       action: 'view_all',
       category: 'reporting',
       description: 'View all reports',
@@ -195,6 +317,26 @@ async function createPermissions() {
       action: 'export',
       category: 'reporting',
       description: 'Export reports',
+    },
+
+    // Analytics
+    {
+      resource: 'analytics',
+      action: 'read',
+      category: 'analytics',
+      description: 'View analytics',
+    },
+    {
+      resource: 'analytics',
+      action: 'create',
+      category: 'analytics',
+      description: 'Create analytics reports',
+    },
+    {
+      resource: 'analytics',
+      action: 'export',
+      category: 'analytics',
+      description: 'Export analytics',
     },
 
     // Master Data
@@ -217,6 +359,12 @@ async function createPermissions() {
       action: 'manage',
       category: 'settings',
       description: 'Manage system settings',
+    },
+    {
+      resource: 'settings',
+      action: 'read',
+      category: 'settings',
+      description: 'View settings',
     },
   ];
 
@@ -255,7 +403,12 @@ async function createRoles(permissions: Permission[]): Promise<RolesResult> {
   // Create Super Admin role (won't actually use permissions, isSuperAdmin flag handles this)
   const superAdminRole = await prisma.role.upsert({
     where: { slug: 'super_admin' },
-    update: {},
+    update: {
+      name: 'Super Admin',
+      description: 'Full system access',
+      isSystem: true,
+      isActive: true,
+    },
     create: {
       name: 'Super Admin',
       slug: 'super_admin',
@@ -279,7 +432,12 @@ async function createRoles(permissions: Permission[]): Promise<RolesResult> {
   // Executive Role
   const executiveRole = await prisma.role.upsert({
     where: { slug: 'executive' },
-    update: {},
+    update: {
+      name: 'Executive',
+      description: 'Executive level access',
+      isSystem: false,
+      isActive: true,
+    },
     create: {
       name: 'Executive',
       slug: 'executive',
@@ -291,9 +449,13 @@ async function createRoles(permissions: Permission[]): Promise<RolesResult> {
   await prisma.rolePermission.createMany({
     data: getPermissionIds([
       'projects.read',
+      'approvals.read',
       'dsd.read',
+      'reports.read',
       'reports.view_all',
       'reports.export',
+      'analytics.read',
+      'analytics.export',
     ]).map((permissionId) => ({
       roleId: executiveRole.id,
       permissionId,
@@ -304,7 +466,12 @@ async function createRoles(permissions: Permission[]): Promise<RolesResult> {
   // Project Manager Role
   const projectManagerRole = await prisma.role.upsert({
     where: { slug: 'project_manager' },
-    update: {},
+    update: {
+      name: 'Project Manager',
+      description: 'Manages projects and approves DSDs',
+      isSystem: false,
+      isActive: true,
+    },
     create: {
       name: 'Project Manager',
       slug: 'project_manager',
@@ -318,15 +485,24 @@ async function createRoles(permissions: Permission[]): Promise<RolesResult> {
       'projects.create',
       'projects.read',
       'projects.update',
+      'projects.manage',
       'projects.assign_resources',
+      'approvals.read',
+      'approvals.approve',
+      'approvals.reject',
       'dsd.read',
       'dsd.approve',
       'dsd.reject',
+      'employees.read',
+      'assets.read',
+      'activity_progress.read',
       'resources.view',
       'resources.assign_labour',
       'resources.assign_plant',
+      'reports.read',
       'reports.view_all',
       'reports.export',
+      'analytics.read',
     ]).map((permissionId) => ({
       roleId: projectManagerRole.id,
       permissionId,
@@ -337,7 +513,12 @@ async function createRoles(permissions: Permission[]): Promise<RolesResult> {
   // Quantity Surveyor Role
   const quantitySurveyorRole = await prisma.role.upsert({
     where: { slug: 'quantity_surveyor' },
-    update: {},
+    update: {
+      name: 'Quantity Surveyor',
+      description: 'Manages BOQs and quantities',
+      isSystem: false,
+      isActive: true,
+    },
     create: {
       name: 'Quantity Surveyor',
       slug: 'quantity_surveyor',
@@ -350,9 +531,15 @@ async function createRoles(permissions: Permission[]): Promise<RolesResult> {
     data: getPermissionIds([
       'projects.read',
       'projects.update',
+      'approvals.read',
       'dsd.read',
+      'activity_progress.create',
+      'activity_progress.read',
+      'activity_progress.update',
+      'reports.read',
       'reports.view_all',
       'reports.export',
+      'analytics.read',
     ]).map((permissionId) => ({
       roleId: quantitySurveyorRole.id,
       permissionId,
@@ -363,7 +550,12 @@ async function createRoles(permissions: Permission[]): Promise<RolesResult> {
   // Site Engineer Role
   const siteEngineerRole = await prisma.role.upsert({
     where: { slug: 'site_engineer' },
-    update: {},
+    update: {
+      name: 'Site Engineer',
+      description: 'Technical oversight on site',
+      isSystem: false,
+      isActive: true,
+    },
     create: {
       name: 'Site Engineer',
       slug: 'site_engineer',
@@ -375,10 +567,14 @@ async function createRoles(permissions: Permission[]): Promise<RolesResult> {
   await prisma.rolePermission.createMany({
     data: getPermissionIds([
       'projects.read',
+      'approvals.read',
+      'approvals.create',
       'dsd.create',
       'dsd.read',
       'dsd.update',
+      'activity_progress.read',
       'resources.view',
+      'reports.read',
       'reports.view_own',
     ]).map((permissionId) => ({
       roleId: siteEngineerRole.id,
@@ -390,7 +586,12 @@ async function createRoles(permissions: Permission[]): Promise<RolesResult> {
   // Foreman Role
   const foremanRole = await prisma.role.upsert({
     where: { slug: 'foreman' },
-    update: {},
+    update: {
+      name: 'Foreman',
+      description: 'Creates and manages DSDs',
+      isSystem: false,
+      isActive: true,
+    },
     create: {
       name: 'Foreman',
       slug: 'foreman',
@@ -402,11 +603,14 @@ async function createRoles(permissions: Permission[]): Promise<RolesResult> {
   await prisma.rolePermission.createMany({
     data: getPermissionIds([
       'projects.read',
+      'approvals.read',
+      'approvals.create',
       'dsd.create',
       'dsd.read',
       'dsd.update',
       'resources.assign_labour',
       'resources.view',
+      'reports.read',
       'reports.view_own',
     ]).map((permissionId) => ({
       roleId: foremanRole.id,
@@ -418,7 +622,12 @@ async function createRoles(permissions: Permission[]): Promise<RolesResult> {
   // Timekeeper Role
   const timekeeperRole = await prisma.role.upsert({
     where: { slug: 'timekeeper' },
-    update: {},
+    update: {
+      name: 'Timekeeper',
+      description: 'Tracks time and attendance',
+      isSystem: false,
+      isActive: true,
+    },
     create: {
       name: 'Timekeeper',
       slug: 'timekeeper',
@@ -430,7 +639,9 @@ async function createRoles(permissions: Permission[]): Promise<RolesResult> {
   await prisma.rolePermission.createMany({
     data: getPermissionIds([
       'projects.read',
+      'employees.read',
       'resources.view',
+      'reports.read',
       'reports.view_own',
     ]).map((permissionId) => ({
       roleId: timekeeperRole.id,
@@ -762,6 +973,285 @@ async function createAssetsTable() {
   return createdAssets;
 }
 
+async function createDSDRecords() {
+  console.log('Creating DSD records...');
+
+  // First, delete existing DSDs
+
+  // Get project by D365 ID
+  const project = await prisma.project.findFirst({
+    where: { d365ProjectId: 'PSE20251017' },
+  });
+
+  if (!project) {
+    console.log('  ⚠️  Project PSE20251017 not found, skipping DSD creation');
+    return [];
+  }
+
+  // Get activities (subactivities) for this project
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+  const activityClient = prisma['activity' as keyof typeof prisma] as any;
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment
+  const activities = await activityClient.findMany({
+    where: {
+      projectId: project.id,
+      outlineLevel: { gt: 1 }, // Only subactivities
+    },
+    take: 10, // Get first 10 activities
+  });
+
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+  if (activities.length === 0) {
+    console.log(
+      '  ⚠️  No activities found for project PSE20251017, skipping DSD creation',
+    );
+    return [];
+  }
+
+  // Get employees from employee table
+  const employees = await prisma.employee.findMany({ take: 5 });
+  if (employees.length === 0) {
+    console.log('  ⚠️  No employees found, skipping DSD creation');
+    return [];
+  }
+
+  // Get assets from asset table
+  const assets = await prisma.asset.findMany({ take: 5 });
+  if (assets.length === 0) {
+    console.log('  ⚠️  No assets found, skipping DSD creation');
+    return [];
+  }
+
+  // Get a user for submittedById and approvedById
+  const pmUser = await prisma.user.findFirst({
+    where: { email: { contains: 'manager' } },
+  });
+  const foremanUser = await prisma.user.findFirst({
+    where: { email: { contains: 'foreman' } },
+  });
+
+  const submitterId = foremanUser?.id || pmUser?.id;
+  const approverId = pmUser?.id;
+
+  // DSD templates with different statuses
+  const dsdTemplates = [
+    {
+      status: 'IN_PROGRESS',
+      startTime: new Date(Date.now() - 2 * 60 * 60 * 1000), // 2 hours ago
+      endTime: null,
+      completedQuantity: null,
+      photobeforeUrl: 'https://storage.tanseeq.com/dsds/before-001.jpg',
+      photoafterUrl: null,
+      submittedById: null,
+      submittedAt: null,
+      approvedById: null,
+      approvedAt: null,
+      approverNotes: null,
+      employeeCount: 3,
+      assetCount: 2,
+      employeeHours: null as number[] | null,
+      assetHours: null as number[] | null,
+    },
+    {
+      status: 'IN_PROGRESS',
+      startTime: new Date(Date.now() - 4 * 60 * 60 * 1000), // 4 hours ago
+      endTime: null,
+      completedQuantity: null,
+      photobeforeUrl: 'https://storage.tanseeq.com/dsds/before-002.jpg',
+      photoafterUrl: null,
+      submittedById: null,
+      submittedAt: null,
+      approvedById: null,
+      approvedAt: null,
+      approverNotes: null,
+      employeeCount: 4,
+      assetCount: 3,
+      employeeHours: null as number[] | null,
+      assetHours: null as number[] | null,
+    },
+    {
+      status: 'COMPLETED',
+      startTime: new Date(Date.now() - 24 * 60 * 60 * 1000), // Yesterday
+      endTime: new Date(Date.now() - 16 * 60 * 60 * 1000), // Yesterday + 8h
+      completedQuantity: 150.5,
+      photobeforeUrl: 'https://storage.tanseeq.com/dsds/before-003.jpg',
+      photoafterUrl: 'https://storage.tanseeq.com/dsds/after-003.jpg',
+      submittedById: null,
+      submittedAt: null,
+      approvedById: null,
+      approvedAt: null,
+      approverNotes: null,
+      employeeCount: 3,
+      assetCount: 2,
+      employeeHours: [8.0, 8.0, 7.5],
+      assetHours: [6.0, 5.5],
+    },
+    {
+      status: 'COMPLETED',
+      startTime: new Date(Date.now() - 48 * 60 * 60 * 1000), // 2 days ago
+      endTime: new Date(Date.now() - 40 * 60 * 60 * 1000), // 2 days ago + 8h
+      completedQuantity: 200.0,
+      photobeforeUrl: 'https://storage.tanseeq.com/dsds/before-004.jpg',
+      photoafterUrl: 'https://storage.tanseeq.com/dsds/after-004.jpg',
+      submittedById: null,
+      submittedAt: null,
+      approvedById: null,
+      approvedAt: null,
+      approverNotes: null,
+      employeeCount: 5,
+      assetCount: 3,
+      employeeHours: [8.0, 8.0, 8.0, 7.0, 6.5],
+      assetHours: [8.0, 7.5, 6.0],
+    },
+    {
+      status: 'COMPLETED',
+      startTime: new Date(Date.now() - 72 * 60 * 60 * 1000), // 3 days ago
+      endTime: new Date(Date.now() - 64 * 60 * 60 * 1000), // 3 days ago + 8h
+      completedQuantity: 175.25,
+      photobeforeUrl: 'https://storage.tanseeq.com/dsds/before-005.jpg',
+      photoafterUrl: 'https://storage.tanseeq.com/dsds/after-005.jpg',
+      submittedById: submitterId,
+      submittedAt: new Date(Date.now() - 64 * 60 * 60 * 1000),
+      approvedById: null,
+      approvedAt: null,
+      approverNotes: null,
+      employeeCount: 4,
+      assetCount: 2,
+      employeeHours: [8.0, 8.0, 7.5, 8.0],
+      assetHours: [7.0, 6.5],
+    },
+    {
+      status: 'COMPLETED',
+      startTime: new Date(Date.now() - 96 * 60 * 60 * 1000), // 4 days ago
+      endTime: new Date(Date.now() - 88 * 60 * 60 * 1000), // 4 days ago + 8h
+      completedQuantity: 225.0,
+      photobeforeUrl: 'https://storage.tanseeq.com/dsds/before-006.jpg',
+      photoafterUrl: 'https://storage.tanseeq.com/dsds/after-006.jpg',
+      submittedById: submitterId,
+      submittedAt: new Date(Date.now() - 88 * 60 * 60 * 1000),
+      approvedById: null,
+      approvedAt: null,
+      approverNotes: null,
+      employeeCount: 3,
+      assetCount: 2,
+      employeeHours: [8.0, 8.0, 8.0],
+      assetHours: [8.0, 7.0],
+    },
+    {
+      status: 'APPROVED',
+      startTime: new Date(Date.now() - 120 * 60 * 60 * 1000), // 5 days ago
+      endTime: new Date(Date.now() - 112 * 60 * 60 * 1000), // 5 days ago + 8h
+      completedQuantity: 300.0,
+      photobeforeUrl: 'https://storage.tanseeq.com/dsds/before-007.jpg',
+      photoafterUrl: 'https://storage.tanseeq.com/dsds/after-007.jpg',
+      submittedById: submitterId,
+      submittedAt: new Date(Date.now() - 112 * 60 * 60 * 1000),
+      approvedById: approverId,
+      approvedAt: new Date(Date.now() - 110 * 60 * 60 * 1000),
+      approverNotes: 'Excellent work, approved!',
+      employeeCount: 5,
+      assetCount: 3,
+      employeeHours: [8.0, 8.0, 8.0, 8.0, 8.0],
+      assetHours: [8.0, 8.0, 7.5],
+    },
+    {
+      status: 'APPROVED',
+      startTime: new Date(Date.now() - 144 * 60 * 60 * 1000), // 6 days ago
+      endTime: new Date(Date.now() - 136 * 60 * 60 * 1000), // 6 days ago + 8h
+      completedQuantity: 250.75,
+      photobeforeUrl: 'https://storage.tanseeq.com/dsds/before-008.jpg',
+      photoafterUrl: 'https://storage.tanseeq.com/dsds/after-008.jpg',
+      submittedById: submitterId,
+      submittedAt: new Date(Date.now() - 136 * 60 * 60 * 1000),
+      approvedById: approverId,
+      approvedAt: new Date(Date.now() - 134 * 60 * 60 * 1000),
+      approverNotes: 'Good quality work, well done.',
+      employeeCount: 4,
+      assetCount: 2,
+      employeeHours: [8.0, 8.0, 7.5, 8.0],
+      assetHours: [7.0, 7.5],
+    },
+  ];
+
+  const createdDSDs: Array<{
+    dsd: any;
+    employeeCount: number;
+    assetCount: number;
+  }> = [];
+
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument
+  for (let i = 0; i < Math.min(dsdTemplates.length, activities.length); i++) {
+    const template = dsdTemplates[i];
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment
+    const activity = activities[i];
+
+    // Create DSD
+    const dsd = await prisma.dsd.create({
+      data: {
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access
+        activityId: activity.id,
+        startTime: template.startTime,
+        endTime: template.endTime,
+        dsdStatus: template.status,
+        completedQuantity: template.completedQuantity,
+        photobeforeUrl: template.photobeforeUrl,
+        photoafterUrl: template.photoafterUrl,
+        submittedById: template.submittedById,
+        submittedAt: template.submittedAt,
+        approvedById: template.approvedById,
+        approvedAt: template.approvedAt,
+        approverNotes: template.approverNotes,
+      },
+    });
+
+    // Create employee timesheets
+    const employeeTimesheets: Array<any> = [];
+    for (let j = 0; j < template.employeeCount && j < employees.length; j++) {
+      const employee = employees[j];
+      const hoursWorked = template.employeeHours?.[j] || null;
+
+      const timesheet = await prisma.dsdEmployeeTimesheet.create({
+        data: {
+          dsdId: dsd.id,
+          employeeId: employee.employeeId,
+          hoursWorked,
+        },
+      });
+      employeeTimesheets.push(timesheet);
+    }
+
+    // Create asset timesheets
+    const assetTimesheets: Array<any> = [];
+    for (let k = 0; k < template.assetCount && k < assets.length; k++) {
+      const asset = assets[k];
+      const hoursUsed = template.assetHours?.[k] || null;
+
+      const timesheet = await prisma.dsdAssetsTimesheet.create({
+        data: {
+          dsdId: dsd.id,
+          assetId: asset.assetId,
+          hoursUsed,
+        },
+      });
+      assetTimesheets.push(timesheet);
+    }
+
+    createdDSDs.push({
+      dsd,
+      employeeCount: employeeTimesheets.length,
+      assetCount: assetTimesheets.length,
+    });
+  }
+
+  console.log(`✓ Created ${createdDSDs.length} DSD records`);
+  console.log(`  - 2 IN_PROGRESS`);
+  console.log(`  - 4 COMPLETED`);
+  console.log(`  - 2 APPROVED`);
+  console.log(`  - Each DSD has employees and assets assigned`);
+
+  return createdDSDs;
+}
+
 async function main() {
   console.log('🌱 Starting database seed...\n');
 
@@ -772,6 +1262,7 @@ async function main() {
     const employees = await createMockEmployees(roles);
     const employeesTable = await createEmployeesTable();
     const assetsTable = await createAssetsTable();
+    const dsds = await createDSDRecords();
 
     console.log('\n✅ Database seeded successfully!');
     console.log('\n📋 Summary:');
@@ -783,6 +1274,7 @@ async function main() {
       `   - ${employeesTable.length} employees table records created`,
     );
     console.log(`   - ${assetsTable.length} assets table records created`);
+    console.log(`   - ${dsds.length} DSD records created`);
     console.log('\n🔑 Login credentials:');
     console.log('   Email: admin@tanseeq.com');
     console.log('   Password: Tanseeq@2024');

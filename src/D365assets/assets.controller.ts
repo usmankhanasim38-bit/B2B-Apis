@@ -1,9 +1,9 @@
-import { Controller, Get, Param, HttpStatus } from '@nestjs/common';
+import { Controller, Get, Param, Query, HttpStatus } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam } from '@nestjs/swagger';
 import { AssetsService } from './assets.service';
-import { AssetResponseDto } from './dto';
+import { AssetResponseDto, AssetFilterDto } from './dto';
 import { Public } from '../auth/decorators';
-import { ApiResponseDto } from '../common/dto';
+import { PaginatedResponseDto, ApiResponseDto } from '../common/dto';
 
 @ApiTags('Assets')
 @Controller('assets')
@@ -14,20 +14,29 @@ export class AssetsController {
   @Public()
   @ApiOperation({
     summary: 'Get all assets',
-    description: 'Retrieves a list of all assets in the system.',
+    description:
+      'Retrieves a list of all assets in the system with pagination support.',
   })
   @ApiResponse({
     status: HttpStatus.OK,
-    description: 'Assets retrieved successfully',
+    description: 'Assets retrieved successfully with pagination',
     type: [AssetResponseDto],
   })
-  async getAllAssets(): Promise<ApiResponseDto<AssetResponseDto[]>> {
-    const assets = await this.assetsService.getAllAssets();
-    return new ApiResponseDto(
+  async getAllAssets(
+    @Query() filterDto: AssetFilterDto,
+  ): Promise<PaginatedResponseDto<AssetResponseDto>> {
+    const page = Number(filterDto.page) || 1;
+    const limit = Number(filterDto.limit) || 10;
+
+    const { data, total } = await this.assetsService.getAllAssets(page, limit);
+
+    return new PaginatedResponseDto(
       HttpStatus.OK,
-      assets.length > 0 ? 'Assets retrieved successfully' : 'No assets found',
-      assets,
-      assets.length,
+      data.length > 0 ? 'Assets retrieved successfully' : 'No assets found',
+      data,
+      page,
+      limit,
+      total,
     );
   }
 

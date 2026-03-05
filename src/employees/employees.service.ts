@@ -47,17 +47,34 @@ export class EmployeesService {
   }
 
   /**
-   * Get all employees
-   * @returns List of all employees
+   * Get all employees with pagination
+   * @param page - Page number
+   * @param limit - Items per page
+   * @returns Paginated list of employees with total count
    */
-  async getAllEmployees(): Promise<EmployeeResponseDto[]> {
+  async getAllEmployees(
+    page: number = 1,
+    limit: number = 10,
+  ): Promise<{ data: EmployeeResponseDto[]; total: number }> {
     this.logger.log('Fetching all employees');
 
+    const skip = (page - 1) * limit;
+
+    // Get total count
+    const total = await this.prisma.employee.count();
+
+    // Get paginated data
     const employees = await this.prisma.employee.findMany({
       orderBy: { createdAt: 'desc' },
+      skip,
+      take: limit,
     });
 
-    return employees.map((employee) => this.mapToEmployeeResponseDto(employee));
+    const data = employees.map((employee) =>
+      this.mapToEmployeeResponseDto(employee),
+    );
+
+    return { data, total };
   }
 
   /**

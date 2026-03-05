@@ -12,6 +12,7 @@ import {
   ApproveDsdDto,
   DsdFilterDto,
   DsdResponseDto,
+  DsdByProjectFilterDto,
 } from './dto';
 import { DsdStatus } from '../common/enums';
 
@@ -44,6 +45,136 @@ export class DsdService {
       throw new NotFoundException(
         `Activity with ID ${createDsdDto.activityId} not found`,
       );
+    }
+
+    // Validate employee IDs if provided
+    if (createDsdDto.employees && createDsdDto.employees.length > 0) {
+      // Check for duplicate employee IDs in the request
+      const employeeIds = createDsdDto.employees;
+      const uniqueEmployeeIds = [...new Set(employeeIds)];
+      if (uniqueEmployeeIds.length !== employeeIds.length) {
+        const duplicates = employeeIds.filter(
+          (id, index) => employeeIds.indexOf(id) !== index,
+        );
+        throw new BadRequestException(
+          `Duplicate employee ID(s) found in request: ${[...new Set(duplicates)].join(', ')}`,
+        );
+      }
+
+      const employees = await this.prisma.employee.findMany({
+        where: {
+          id: { in: createDsdDto.employees },
+        },
+      });
+
+      const foundEmployeeIds = employees.map((e) => e.id);
+      const missingEmployeeIds = createDsdDto.employees.filter(
+        (id) => !foundEmployeeIds.includes(id),
+      );
+
+      if (missingEmployeeIds.length > 0) {
+        throw new NotFoundException(
+          `Employee(s) with ID(s) ${missingEmployeeIds.join(', ')} not found`,
+        );
+      }
+
+      // Check if any employee is already assigned to an active DSD (IN_PROGRESS)
+      // First, get all active DSDs
+      const activeDsdIds = await this.prisma.dsd.findMany({
+        where: {
+          dsdStatus: DsdStatus.IN_PROGRESS,
+        },
+        select: { id: true },
+      });
+
+      if (activeDsdIds.length > 0) {
+        // Check if any of the provided employees are in those active DSDs
+        const existingAssignments =
+          await this.prisma.dsdEmployeeTimesheet.findMany({
+            where: {
+              employeeId: { in: createDsdDto.employees },
+              dsdId: { in: activeDsdIds.map((d) => d.id) },
+            },
+            select: {
+              employeeId: true,
+              dsdId: true,
+            },
+          });
+
+        if (existingAssignments.length > 0) {
+          const duplicateEmployeeIds = [
+            ...new Set(existingAssignments.map((ea) => ea.employeeId)),
+          ];
+          throw new BadRequestException(
+            `Employee(s) with ID(s) ${duplicateEmployeeIds.join(', ')} are already assigned to active DSD(s). Please complete or approve existing DSDs first.`,
+          );
+        }
+      }
+    }
+
+    // Validate asset IDs if provided
+    if (createDsdDto.assets && createDsdDto.assets.length > 0) {
+      // Check for duplicate asset IDs in the request
+      const assetIds = createDsdDto.assets;
+      const uniqueAssetIds = [...new Set(assetIds)];
+      if (uniqueAssetIds.length !== assetIds.length) {
+        const duplicates = assetIds.filter(
+          (id, index) => assetIds.indexOf(id) !== index,
+        );
+        throw new BadRequestException(
+          `Duplicate asset ID(s) found in request: ${[...new Set(duplicates)].join(', ')}`,
+        );
+      }
+
+      const assets = await this.prisma.asset.findMany({
+        where: {
+          id: { in: createDsdDto.assets },
+        },
+      });
+
+      const foundAssetIds = assets.map((a) => a.id);
+      const missingAssetIds = createDsdDto.assets.filter(
+        (id) => !foundAssetIds.includes(id),
+      );
+
+      if (missingAssetIds.length > 0) {
+        throw new NotFoundException(
+          `Asset(s) with ID(s) ${missingAssetIds.join(', ')} not found`,
+        );
+      }
+
+      // Check if any asset is already assigned to an active DSD (IN_PROGRESS)
+      // First, get all active DSDs
+      const activeDsdIds = await this.prisma.dsd.findMany({
+        where: {
+          dsdStatus: DsdStatus.IN_PROGRESS,
+        },
+        select: { id: true },
+      });
+
+      if (activeDsdIds.length > 0) {
+        // Check if any of the provided assets are in those active DSDs
+        const existingAssetAssignments =
+          await this.prisma.dsdAssetsTimesheet.findMany({
+            where: {
+              assetId: { in: createDsdDto.assets },
+              dsdId: { in: activeDsdIds.map((d) => d.id) },
+            },
+            select: {
+              assetId: true,
+              dsdId: true,
+            },
+          });
+
+        if (existingAssetAssignments.length > 0) {
+          const duplicateAssetIds = [
+            ...new Set(existingAssetAssignments.map((ea) => ea.assetId)),
+          ];
+          throw new BadRequestException(
+            `Asset(s) with ID(s) ${duplicateAssetIds.join(', ')} are already assigned to active DSD(s). Please complete or approve existing DSDs first.`,
+          );
+        }
+      }
     }
 
     // Create DSD first
@@ -91,24 +222,49 @@ export class DsdService {
   }
 
   /**
-   * Get all DSD records with optional filtering
-   * @param filterDto - Filter criteria
-   * @returns List of DSD records
+   * Get all DSD records with optional filtering and pagination
+   * @param filterDto - Filter criteria and pagination options
+   * @returns Paginated list of DSD records with total count
    */
-  async findAll(filterDto: DsdFilterDto): Promise<DsdResponseDto[]> {
+  async findAll(
+    filterDto: DsdFilterDto,
+  ): Promise<{ data: DsdResponseDto[]; total: number }> {
     this.logger.log(`Fetching DSDs with filters: ${JSON.stringify(filterDto)}`);
 
     const where: Prisma.dsdWhereInput = {};
 
+    // Search by DSD ID (partial match)
+    if (filterDto.dsdId) {
+      where.id = {
+        contains: filterDto.dsdId,
+      };
+    }
+
+    // Filter by status
     if (filterDto.dsdStatus) {
       where.dsdStatus = filterDto.dsdStatus;
     }
 
+    // Filter by activity ID
+    if (filterDto.activityId) {
+      where.activityId = filterDto.activityId;
+    }
+
+    const page = Number(filterDto.page) || 1;
+    const limit = Number(filterDto.limit) || 10;
+    const skip = (page - 1) * limit;
+
+    // Get total count for pagination
+    const total = await this.prisma.dsd.count({ where });
+
+    // Get paginated data
     const dsds = await this.prisma.dsd.findMany({
       where,
       orderBy: {
         createdAt: 'desc',
       },
+      skip,
+      take: limit,
     });
 
     // Manually fetch employees and assets for each DSD
@@ -124,7 +280,7 @@ export class DsdService {
       }),
     );
 
-    return results;
+    return { data: results, total };
   }
 
   /**
@@ -175,25 +331,16 @@ export class DsdService {
       throw new NotFoundException(`DSD with ID ${id} not found`);
     }
 
-    if (
-      (existingDsd.dsdStatus as DsdStatus) === DsdStatus.PENDING_APPROVAL ||
-      (existingDsd.dsdStatus as DsdStatus) === DsdStatus.APPROVED
-    ) {
-      throw new BadRequestException(
-        'DSD is already completed and submitted for approval',
-      );
-    }
-
     const endTime = new Date();
 
-    // Update DSD and submit for approval
+    // Update DSD and mark as completed
     await this.prisma.dsd.update({
       where: { id },
       data: {
         endTime,
         completedQuantity: completeDsdDto.completedQuantity,
         photoafterUrl: completeDsdDto.photoafterUrl,
-        dsdStatus: DsdStatus.PENDING_APPROVAL,
+        dsdStatus: DsdStatus.COMPLETED,
         submittedAt: new Date(),
       },
     });
@@ -262,7 +409,7 @@ export class DsdService {
   ): Promise<DsdResponseDto> {
     this.logger.log(`Approving DSD with ID: ${id}`);
 
-    // Check if DSD exists and is pending approval
+    // Check if DSD exists and is completed
     const existingDsd = await this.prisma.dsd.findUnique({
       where: { id },
     });
@@ -271,9 +418,9 @@ export class DsdService {
       throw new NotFoundException(`DSD with ID ${id} not found`);
     }
 
-    if ((existingDsd.dsdStatus as DsdStatus) !== DsdStatus.PENDING_APPROVAL) {
+    if ((existingDsd.dsdStatus as DsdStatus) !== DsdStatus.COMPLETED) {
       throw new BadRequestException(
-        'DSD must be in PENDING_APPROVAL status before it can be approved',
+        'DSD must be in COMPLETED status before it can be approved',
       );
     }
 
@@ -298,6 +445,256 @@ export class DsdService {
 
     this.logger.log(`DSD approved successfully with ID: ${id}`);
     return this.mapToDsdResponseDto(updatedDsd, employees, assets);
+  }
+
+  /**
+   * Get DSDs grouped by project with counts and details
+   * @param filterDto - Filter and pagination options
+   * @returns Paginated array of projects with their DSD counts and details
+   */
+  async getDsdsByProject(filterDto: DsdByProjectFilterDto): Promise<{
+    data: Array<{
+      projectId: string;
+      projectName: string;
+      dsdCount: number;
+      inProgressCount: number;
+      completedCount: number;
+      approvedCount: number;
+      dsds: DsdResponseDto[];
+    }>;
+    total: number;
+  }> {
+    this.logger.log(
+      `Fetching DSDs grouped by project with filters: ${JSON.stringify(filterDto)}`,
+    );
+
+    // Get all DSDs
+    const dsds = await this.prisma.dsd.findMany({
+      orderBy: {
+        createdAt: 'desc',
+      },
+    });
+
+    // Get all activities to map activityId to projectId
+    const activities = await this.prisma.activity.findMany({
+      select: {
+        id: true,
+        projectId: true,
+        name: true,
+      },
+    });
+
+    // Get all projects (optionally filtered by projectId and/or search)
+    const projectWhere: Prisma.ProjectWhereInput = {};
+    if (filterDto.projectId) {
+      projectWhere.id = filterDto.projectId;
+    }
+    if (filterDto.search) {
+      projectWhere.projectName = {
+        contains: filterDto.search,
+        mode: 'insensitive',
+      };
+    }
+
+    const projects = await this.prisma.project.findMany({
+      where: projectWhere,
+      select: {
+        id: true,
+        projectName: true,
+      },
+    });
+
+    // Create lookup maps
+    const activityMap = new Map(activities.map((a) => [a.id, a]));
+    const projectMap = new Map(projects.map((p) => [p.id, p]));
+    const projectDsdMap = new Map<
+      string,
+      {
+        projectId: string;
+        projectName: string;
+        dsdCount: number;
+        inProgressCount: number;
+        completedCount: number;
+        approvedCount: number;
+        dsds: DsdResponseDto[];
+      }
+    >();
+
+    // Group DSDs by project
+    for (const dsd of dsds) {
+      const activity = activityMap.get(dsd.activityId);
+      if (!activity) continue;
+
+      const project = projectMap.get(activity.projectId);
+      if (!project) continue;
+
+      const projectId = project.id;
+      const projectName = project.projectName;
+
+      if (!projectDsdMap.has(projectId)) {
+        projectDsdMap.set(projectId, {
+          projectId,
+          projectName,
+          dsdCount: 0,
+          inProgressCount: 0,
+          completedCount: 0,
+          approvedCount: 0,
+          dsds: [],
+        });
+      }
+
+      const projectData = projectDsdMap.get(projectId);
+      if (!projectData) continue;
+
+      projectData.dsdCount++;
+
+      // Count by status
+      if (dsd.dsdStatus === 'IN_PROGRESS') {
+        projectData.inProgressCount++;
+      } else if (dsd.dsdStatus === 'COMPLETED') {
+        projectData.completedCount++;
+      } else if (dsd.dsdStatus === 'APPROVED') {
+        projectData.approvedCount++;
+      }
+
+      // Fetch employees and assets for this DSD
+      const employees = await this.prisma.dsdEmployeeTimesheet.findMany({
+        where: { dsdId: dsd.id },
+      });
+      const assets = await this.prisma.dsdAssetsTimesheet.findMany({
+        where: { dsdId: dsd.id },
+      });
+
+      projectData.dsds.push(this.mapToDsdResponseDto(dsd, employees, assets));
+    }
+
+    // Convert to array and apply pagination
+    const allResults = Array.from(projectDsdMap.values());
+    const total = allResults.length;
+
+    const page = Number(filterDto.page ?? 1);
+    const limit = Number(filterDto.limit ?? 10);
+    const skip = (page - 1) * limit;
+
+    const paginatedResults = allResults.slice(skip, skip + limit);
+
+    return { data: paginatedResults, total };
+  }
+
+  /**
+   * Get DSDs grouped by activity with counts and details
+   * @returns Array of activities with their DSD counts and details
+   */
+  async getDsdsByActivity(): Promise<
+    Array<{
+      activityId: string;
+      activityName: string;
+      projectId: string;
+      projectName: string;
+      dsdCount: number;
+      inProgressCount: number;
+      completedCount: number;
+      approvedCount: number;
+      dsds: DsdResponseDto[];
+    }>
+  > {
+    this.logger.log('Fetching DSDs grouped by activity');
+
+    // Get all DSDs
+    const dsds = await this.prisma.dsd.findMany({
+      orderBy: {
+        createdAt: 'desc',
+      },
+    });
+
+    // Get all activities with their projects
+    const activities = await this.prisma.activity.findMany({
+      select: {
+        id: true,
+        name: true,
+        projectId: true,
+      },
+    });
+
+    // Get all projects
+    const projects = await this.prisma.project.findMany({
+      select: {
+        id: true,
+        projectName: true,
+      },
+    });
+
+    // Create lookup maps
+    const activityMap = new Map(activities.map((a) => [a.id, a]));
+    const projectMap = new Map(projects.map((p) => [p.id, p]));
+    const activityDsdMap = new Map<
+      string,
+      {
+        activityId: string;
+        activityName: string;
+        projectId: string;
+        projectName: string;
+        dsdCount: number;
+        inProgressCount: number;
+        completedCount: number;
+        approvedCount: number;
+        dsds: DsdResponseDto[];
+      }
+    >();
+
+    // Group DSDs by activity
+    for (const dsd of dsds) {
+      const activity = activityMap.get(dsd.activityId);
+      if (!activity) continue;
+
+      const project = projectMap.get(activity.projectId);
+      if (!project) continue;
+
+      const activityId = dsd.activityId;
+      const activityName = activity.name;
+      const projectId = activity.projectId;
+      const projectName = project.projectName;
+
+      if (!activityDsdMap.has(activityId)) {
+        activityDsdMap.set(activityId, {
+          activityId,
+          activityName,
+          projectId,
+          projectName,
+          dsdCount: 0,
+          inProgressCount: 0,
+          completedCount: 0,
+          approvedCount: 0,
+          dsds: [],
+        });
+      }
+
+      const activityData = activityDsdMap.get(activityId);
+      if (!activityData) continue;
+
+      activityData.dsdCount++;
+
+      // Count by status
+      if (dsd.dsdStatus === 'IN_PROGRESS') {
+        activityData.inProgressCount++;
+      } else if (dsd.dsdStatus === 'COMPLETED') {
+        activityData.completedCount++;
+      } else if (dsd.dsdStatus === 'APPROVED') {
+        activityData.approvedCount++;
+      }
+
+      // Fetch employees and assets for this DSD
+      const employees = await this.prisma.dsdEmployeeTimesheet.findMany({
+        where: { dsdId: dsd.id },
+      });
+      const assets = await this.prisma.dsdAssetsTimesheet.findMany({
+        where: { dsdId: dsd.id },
+      });
+
+      activityData.dsds.push(this.mapToDsdResponseDto(dsd, employees, assets));
+    }
+
+    return Array.from(activityDsdMap.values());
   }
 
   /**
