@@ -447,6 +447,230 @@ export class DsdService {
   }
 
   /**
+   * Get DSDs grouped by project with counts and details
+   * @returns Array of projects with their DSD counts and details
+   */
+  async getDsdsByProject(): Promise<
+    Array<{
+      projectId: string;
+      projectName: string;
+      dsdCount: number;
+      inProgressCount: number;
+      completedCount: number;
+      approvedCount: number;
+      dsds: DsdResponseDto[];
+    }>
+  > {
+    this.logger.log('Fetching DSDs grouped by project');
+
+    // Get all DSDs
+    const dsds = await this.prisma.dsd.findMany({
+      orderBy: {
+        createdAt: 'desc',
+      },
+    });
+
+    // Get all activities to map activityId to projectId
+    const activities = await this.prisma.activity.findMany({
+      select: {
+        id: true,
+        projectId: true,
+        name: true,
+      },
+    });
+
+    // Get all projects
+    const projects = await this.prisma.project.findMany({
+      select: {
+        id: true,
+        projectName: true,
+      },
+    });
+
+    // Create lookup maps
+    const activityMap = new Map(activities.map((a) => [a.id, a]));
+    const projectMap = new Map(projects.map((p) => [p.id, p]));
+    const projectDsdMap = new Map<
+      string,
+      {
+        projectId: string;
+        projectName: string;
+        dsdCount: number;
+        inProgressCount: number;
+        completedCount: number;
+        approvedCount: number;
+        dsds: DsdResponseDto[];
+      }
+    >();
+
+    // Group DSDs by project
+    for (const dsd of dsds) {
+      const activity = activityMap.get(dsd.activityId);
+      if (!activity) continue;
+
+      const project = projectMap.get(activity.projectId);
+      if (!project) continue;
+
+      const projectId = project.id;
+      const projectName = project.projectName;
+
+      if (!projectDsdMap.has(projectId)) {
+        projectDsdMap.set(projectId, {
+          projectId,
+          projectName,
+          dsdCount: 0,
+          inProgressCount: 0,
+          completedCount: 0,
+          approvedCount: 0,
+          dsds: [],
+        });
+      }
+
+      const projectData = projectDsdMap.get(projectId);
+      if (!projectData) continue;
+
+      projectData.dsdCount++;
+
+      // Count by status
+      if (dsd.dsdStatus === 'IN_PROGRESS') {
+        projectData.inProgressCount++;
+      } else if (dsd.dsdStatus === 'COMPLETED') {
+        projectData.completedCount++;
+      } else if (dsd.dsdStatus === 'APPROVED') {
+        projectData.approvedCount++;
+      }
+
+      // Fetch employees and assets for this DSD
+      const employees = await this.prisma.dsdEmployeeTimesheet.findMany({
+        where: { dsdId: dsd.id },
+      });
+      const assets = await this.prisma.dsdAssetsTimesheet.findMany({
+        where: { dsdId: dsd.id },
+      });
+
+      projectData.dsds.push(this.mapToDsdResponseDto(dsd, employees, assets));
+    }
+
+    return Array.from(projectDsdMap.values());
+  }
+
+  /**
+   * Get DSDs grouped by activity with counts and details
+   * @returns Array of activities with their DSD counts and details
+   */
+  async getDsdsByActivity(): Promise<
+    Array<{
+      activityId: string;
+      activityName: string;
+      projectId: string;
+      projectName: string;
+      dsdCount: number;
+      inProgressCount: number;
+      completedCount: number;
+      approvedCount: number;
+      dsds: DsdResponseDto[];
+    }>
+  > {
+    this.logger.log('Fetching DSDs grouped by activity');
+
+    // Get all DSDs
+    const dsds = await this.prisma.dsd.findMany({
+      orderBy: {
+        createdAt: 'desc',
+      },
+    });
+
+    // Get all activities with their projects
+    const activities = await this.prisma.activity.findMany({
+      select: {
+        id: true,
+        name: true,
+        projectId: true,
+      },
+    });
+
+    // Get all projects
+    const projects = await this.prisma.project.findMany({
+      select: {
+        id: true,
+        projectName: true,
+      },
+    });
+
+    // Create lookup maps
+    const activityMap = new Map(activities.map((a) => [a.id, a]));
+    const projectMap = new Map(projects.map((p) => [p.id, p]));
+    const activityDsdMap = new Map<
+      string,
+      {
+        activityId: string;
+        activityName: string;
+        projectId: string;
+        projectName: string;
+        dsdCount: number;
+        inProgressCount: number;
+        completedCount: number;
+        approvedCount: number;
+        dsds: DsdResponseDto[];
+      }
+    >();
+
+    // Group DSDs by activity
+    for (const dsd of dsds) {
+      const activity = activityMap.get(dsd.activityId);
+      if (!activity) continue;
+
+      const project = projectMap.get(activity.projectId);
+      if (!project) continue;
+
+      const activityId = dsd.activityId;
+      const activityName = activity.name;
+      const projectId = activity.projectId;
+      const projectName = project.projectName;
+
+      if (!activityDsdMap.has(activityId)) {
+        activityDsdMap.set(activityId, {
+          activityId,
+          activityName,
+          projectId,
+          projectName,
+          dsdCount: 0,
+          inProgressCount: 0,
+          completedCount: 0,
+          approvedCount: 0,
+          dsds: [],
+        });
+      }
+
+      const activityData = activityDsdMap.get(activityId);
+      if (!activityData) continue;
+
+      activityData.dsdCount++;
+
+      // Count by status
+      if (dsd.dsdStatus === 'IN_PROGRESS') {
+        activityData.inProgressCount++;
+      } else if (dsd.dsdStatus === 'COMPLETED') {
+        activityData.completedCount++;
+      } else if (dsd.dsdStatus === 'APPROVED') {
+        activityData.approvedCount++;
+      }
+
+      // Fetch employees and assets for this DSD
+      const employees = await this.prisma.dsdEmployeeTimesheet.findMany({
+        where: { dsdId: dsd.id },
+      });
+      const assets = await this.prisma.dsdAssetsTimesheet.findMany({
+        where: { dsdId: dsd.id },
+      });
+
+      activityData.dsds.push(this.mapToDsdResponseDto(dsd, employees, assets));
+    }
+
+    return Array.from(activityDsdMap.values());
+  }
+
+  /**
    * Map Prisma DSD object to DsdResponseDto
    * @param dsd - Prisma DSD object
    * @param employees - Array of employee timesheet records

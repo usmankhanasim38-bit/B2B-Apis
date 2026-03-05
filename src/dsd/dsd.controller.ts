@@ -25,6 +25,7 @@ import {
   ApproveDsdDto,
   DsdFilterDto,
   DsdResponseDto,
+  DsdByProjectDto,
 } from './dto';
 import { RequirePermissions } from '../auth/decorators';
 import { PaginatedResponseDto, ApiResponseDto } from '../common/dto';
@@ -96,6 +97,48 @@ export class DsdController {
       total,
     );
   }
+
+  @Get('by-project')
+  @RequirePermissions({ resource: 'dsd', action: 'read' })
+  @ApiOperation({
+    summary: 'Get DSDs grouped by project',
+    description:
+      'Retrieves all DSDs grouped by project, showing how many DSDs each project has with status counts and all DSD details.',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'DSDs grouped by project retrieved successfully',
+    type: [DsdByProjectDto],
+  })
+  async getDsdsByProject(): Promise<ApiResponseDto<DsdByProjectDto[]>> {
+    const data = await this.dsdService.getDsdsByProject();
+    return new ApiResponseDto(
+      HttpStatus.OK,
+      'DSDs grouped by project retrieved successfully',
+      data,
+    );
+  }
+
+  // @Get('by-activity')
+  // @RequirePermissions({ resource: 'dsd', action: 'read' })
+  // @ApiOperation({
+  //   summary: 'Get DSDs grouped by activity',
+  //   description:
+  //     'Retrieves all DSDs grouped by activity, showing how many DSDs each activity has with status counts and all DSD details.',
+  // })
+  // @ApiResponse({
+  //   status: HttpStatus.OK,
+  //   description: 'DSDs grouped by activity retrieved successfully',
+  //   type: [DsdByActivityDto],
+  // })
+  // async getDsdsByActivity(): Promise<ApiResponseDto<DsdByActivityDto[]>> {
+  //   const data = await this.dsdService.getDsdsByActivity();
+  //   return new ApiResponseDto(
+  //     HttpStatus.OK,
+  //     'DSDs grouped by activity retrieved successfully',
+  //     data,
+  //   );
+  // }
 
   @Get(':id')
   @RequirePermissions({ resource: 'dsd', action: 'read' })
