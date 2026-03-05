@@ -26,7 +26,7 @@ export class CreateDsdDto {
   @ApiProperty({
     description: 'List of employee IDs assigned to this task',
     type: [String],
-    example: ['EMP-001', 'EMP-002'],
+    example: ['cmmcamk640004cz85dw81bdtd', 'cmmcamk640004cz85dw81bdrt'],
     required: false,
   })
   @IsArray()
@@ -37,7 +37,7 @@ export class CreateDsdDto {
   @ApiProperty({
     description: 'List of asset IDs assigned to this task',
     type: [String],
-    example: ['ASSET-001', 'ASSET-002'],
+    example: ['cmmcamk640004cz85dw81bdgh', 'cmmcamk640004cz85dw81bgty'],
     required: false,
   })
   @IsArray()

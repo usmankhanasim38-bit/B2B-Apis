@@ -1,9 +1,9 @@
-import { Controller, Get, Param, HttpStatus } from '@nestjs/common';
+import { Controller, Get, Param, Query, HttpStatus } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam } from '@nestjs/swagger';
 import { EmployeesService } from './employees.service';
-import { EmployeeResponseDto } from './dto';
+import { EmployeeResponseDto, EmployeeFilterDto } from './dto';
 import { Public } from '../auth/decorators';
-import { ApiResponseDto } from '../common/dto';
+import { PaginatedResponseDto, ApiResponseDto } from '../common/dto';
 
 @ApiTags('Employees')
 @Controller('employees')
@@ -14,22 +14,34 @@ export class EmployeesController {
   @Public()
   @ApiOperation({
     summary: 'Get all employees',
-    description: 'Retrieves a list of all employees in the system.',
+    description:
+      'Retrieves a list of all employees in the system with pagination support.',
   })
   @ApiResponse({
     status: HttpStatus.OK,
-    description: 'Employees retrieved successfully',
+    description: 'Employees retrieved successfully with pagination',
     type: [EmployeeResponseDto],
   })
-  async getAllEmployees(): Promise<ApiResponseDto<EmployeeResponseDto[]>> {
-    const employees = await this.employeesService.getAllEmployees();
-    return new ApiResponseDto(
+  async getAllEmployees(
+    @Query() filterDto: EmployeeFilterDto,
+  ): Promise<PaginatedResponseDto<EmployeeResponseDto>> {
+    const page = Number(filterDto.page) || 1;
+    const limit = Number(filterDto.limit) || 10;
+
+    const { data, total } = await this.employeesService.getAllEmployees(
+      page,
+      limit,
+    );
+
+    return new PaginatedResponseDto(
       HttpStatus.OK,
-      employees.length > 0
+      data.length > 0
         ? 'Employees retrieved successfully'
         : 'No employees found',
-      employees,
-      employees.length,
+      data,
+      page,
+      limit,
+      total,
     );
   }
 

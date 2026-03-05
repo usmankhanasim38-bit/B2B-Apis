@@ -27,7 +27,7 @@ export class CompleteDsdDto {
 
   @ApiProperty({
     description: 'Employee hours worked as a map of employeeId to hours',
-    example: { 'EMP-001': 8.5, 'EMP-002': 7.0 },
+    example: { cmmcbbh18001trr85pipe34it: 8.5, cmmcbbh18001trr85pipe3456: 7.0 },
     required: false,
   })
   @IsObject()
@@ -36,7 +36,7 @@ export class CompleteDsdDto {
 
   @ApiProperty({
     description: 'Asset usage hours as a map of assetId to hours',
-    example: { 'ASSET-001': 6.0, 'ASSET-002': 5.5 },
+    example: { cmmcbbh18001trr85pipe34it: 6.0, cmmcbbh18001trr85pipe456: 5.5 },
     required: false,
   })
   @IsObject()

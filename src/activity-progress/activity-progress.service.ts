@@ -48,13 +48,16 @@ export class ActivityProgressService {
   }
 
   /**
-   * Get activity progress history for an activity
+   * Get activity progress history for an activity with pagination
    * @param activityId - Activity ID
-   * @returns List of activity progress records
+   * @param paginationDto - Pagination options
+   * @returns Paginated list of activity progress records with total count
    */
   async getActivityProgressHistory(
     activityId: string,
-  ): Promise<ActivityProgressResponseDto[]> {
+    page: number = 1,
+    limit: number = 10,
+  ): Promise<{ data: ActivityProgressResponseDto[]; total: number }> {
     this.logger.log(
       `Fetching activity progress history for activity: ${activityId}`,
     );
@@ -68,14 +71,26 @@ export class ActivityProgressService {
       throw new NotFoundException(`Activity with ID ${activityId} not found`);
     }
 
+    const skip = (page - 1) * limit;
+
+    // Get total count
+    const total = await this.prisma.activityProgress.count({
+      where: { activityId },
+    });
+
+    // Get paginated data
     const progressRecords = await this.prisma.activityProgress.findMany({
       where: { activityId },
       orderBy: { createdAt: 'desc' },
+      skip,
+      take: limit,
     });
 
-    return progressRecords.map((record) =>
+    const data = progressRecords.map((record) =>
       this.mapToProgressResponseDto(record),
     );
+
+    return { data, total };
   }
 
   /**

@@ -9,8 +9,15 @@ import {
   HttpCode,
   HttpStatus,
   Request,
+  UseGuards,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiParam } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiParam,
+  ApiBearerAuth,
+} from '@nestjs/swagger';
 import { DsdService } from './dsd.service';
 import {
   CreateDsdDto,
@@ -19,16 +26,19 @@ import {
   DsdFilterDto,
   DsdResponseDto,
 } from './dto';
-import { Public } from '../auth/decorators';
-import { ApiResponseDto } from '../common/dto';
+import { RequirePermissions } from '../auth/decorators';
+import { PaginatedResponseDto, ApiResponseDto } from '../common/dto';
+import { PermissionsGuard } from 'src/auth/guards/permissions.guard';
 
 @ApiTags('Daily Site Diary (DSD)')
 @Controller('dsd')
+@ApiBearerAuth()
+@UseGuards(PermissionsGuard)
 export class DsdController {
   constructor(private readonly dsdService: DsdService) {}
 
   @Post()
-  @Public()
+  @RequirePermissions({ resource: 'dsd', action: 'create' })
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
     summary: 'Create new DSD record',
@@ -58,32 +68,37 @@ export class DsdController {
   }
 
   @Get()
-  @Public()
+  @RequirePermissions({ resource: 'dsd', action: 'read' })
   @ApiOperation({
     summary: 'Get all DSD records',
     description:
-      'Retrieves all Daily Site Diary records with optional filtering by DSD status.',
+      'Retrieves all Daily Site Diary records with optional filtering by DSD ID, activity ID, and status. Supports pagination.',
   })
   @ApiResponse({
     status: HttpStatus.OK,
-    description: 'List of DSD records retrieved successfully',
+    description: 'List of DSD records retrieved successfully with pagination',
   })
   async findAll(
     @Query() filterDto: DsdFilterDto,
-  ): Promise<ApiResponseDto<DsdResponseDto[]>> {
-    const dsds = await this.dsdService.findAll(filterDto);
-    return new ApiResponseDto(
+  ): Promise<PaginatedResponseDto<DsdResponseDto>> {
+    const { data, total } = await this.dsdService.findAll(filterDto);
+    const page = Number(filterDto.page) || 1;
+    const limit = Number(filterDto.limit) || 10;
+
+    return new PaginatedResponseDto(
       HttpStatus.OK,
-      dsds.length > 0
+      data.length > 0
         ? 'DSD records retrieved successfully'
         : 'No DSD records found',
-      dsds,
-      dsds.length,
+      data,
+      page,
+      limit,
+      total,
     );
   }
 
   @Get(':id')
-  @Public()
+  @RequirePermissions({ resource: 'dsd', action: 'read' })
   @ApiOperation({
     summary: 'Get DSD record by ID',
     description: 'Retrieves a single Daily Site Diary record by its ID.',
@@ -113,7 +128,7 @@ export class DsdController {
   }
 
   @Patch(':id/complete')
-  @Public()
+  @RequirePermissions({ resource: 'dsd', action: 'update' })
   @ApiOperation({
     summary: 'Complete DSD record',
     description:
@@ -145,7 +160,7 @@ export class DsdController {
   }
 
   @Patch(':id/approve')
-  @Public()
+  @RequirePermissions({ resource: 'dsd', action: 'approve' })
   @ApiOperation({
     summary: 'Approve or reject DSD record',
     description:

@@ -47,17 +47,32 @@ export class AssetsService {
   }
 
   /**
-   * Get all assets
-   * @returns List of all assets
+   * Get all assets with pagination
+   * @param page - Page number
+   * @param limit - Items per page
+   * @returns Paginated list of assets with total count
    */
-  async getAllAssets(): Promise<AssetResponseDto[]> {
+  async getAllAssets(
+    page: number = 1,
+    limit: number = 10,
+  ): Promise<{ data: AssetResponseDto[]; total: number }> {
     this.logger.log('Fetching all assets');
 
+    const skip = (page - 1) * limit;
+
+    // Get total count
+    const total = await this.prisma.asset.count();
+
+    // Get paginated data
     const assets = await this.prisma.asset.findMany({
       orderBy: { createdAt: 'desc' },
+      skip,
+      take: limit,
     });
 
-    return assets.map((asset) => this.mapToAssetResponseDto(asset));
+    const data = assets.map((asset) => this.mapToAssetResponseDto(asset));
+
+    return { data, total };
   }
 
   /**

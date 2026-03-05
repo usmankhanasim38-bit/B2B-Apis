@@ -46,6 +46,136 @@ export class DsdService {
       );
     }
 
+    // Validate employee IDs if provided
+    if (createDsdDto.employees && createDsdDto.employees.length > 0) {
+      // Check for duplicate employee IDs in the request
+      const employeeIds = createDsdDto.employees;
+      const uniqueEmployeeIds = [...new Set(employeeIds)];
+      if (uniqueEmployeeIds.length !== employeeIds.length) {
+        const duplicates = employeeIds.filter(
+          (id, index) => employeeIds.indexOf(id) !== index,
+        );
+        throw new BadRequestException(
+          `Duplicate employee ID(s) found in request: ${[...new Set(duplicates)].join(', ')}`,
+        );
+      }
+
+      const employees = await this.prisma.employee.findMany({
+        where: {
+          id: { in: createDsdDto.employees },
+        },
+      });
+
+      const foundEmployeeIds = employees.map((e) => e.id);
+      const missingEmployeeIds = createDsdDto.employees.filter(
+        (id) => !foundEmployeeIds.includes(id),
+      );
+
+      if (missingEmployeeIds.length > 0) {
+        throw new NotFoundException(
+          `Employee(s) with ID(s) ${missingEmployeeIds.join(', ')} not found`,
+        );
+      }
+
+      // Check if any employee is already assigned to an active DSD (IN_PROGRESS)
+      // First, get all active DSDs
+      const activeDsdIds = await this.prisma.dsd.findMany({
+        where: {
+          dsdStatus: DsdStatus.IN_PROGRESS,
+        },
+        select: { id: true },
+      });
+
+      if (activeDsdIds.length > 0) {
+        // Check if any of the provided employees are in those active DSDs
+        const existingAssignments =
+          await this.prisma.dsdEmployeeTimesheet.findMany({
+            where: {
+              employeeId: { in: createDsdDto.employees },
+              dsdId: { in: activeDsdIds.map((d) => d.id) },
+            },
+            select: {
+              employeeId: true,
+              dsdId: true,
+            },
+          });
+
+        if (existingAssignments.length > 0) {
+          const duplicateEmployeeIds = [
+            ...new Set(existingAssignments.map((ea) => ea.employeeId)),
+          ];
+          throw new BadRequestException(
+            `Employee(s) with ID(s) ${duplicateEmployeeIds.join(', ')} are already assigned to active DSD(s). Please complete or approve existing DSDs first.`,
+          );
+        }
+      }
+    }
+
+    // Validate asset IDs if provided
+    if (createDsdDto.assets && createDsdDto.assets.length > 0) {
+      // Check for duplicate asset IDs in the request
+      const assetIds = createDsdDto.assets;
+      const uniqueAssetIds = [...new Set(assetIds)];
+      if (uniqueAssetIds.length !== assetIds.length) {
+        const duplicates = assetIds.filter(
+          (id, index) => assetIds.indexOf(id) !== index,
+        );
+        throw new BadRequestException(
+          `Duplicate asset ID(s) found in request: ${[...new Set(duplicates)].join(', ')}`,
+        );
+      }
+
+      const assets = await this.prisma.asset.findMany({
+        where: {
+          id: { in: createDsdDto.assets },
+        },
+      });
+
+      const foundAssetIds = assets.map((a) => a.id);
+      const missingAssetIds = createDsdDto.assets.filter(
+        (id) => !foundAssetIds.includes(id),
+      );
+
+      if (missingAssetIds.length > 0) {
+        throw new NotFoundException(
+          `Asset(s) with ID(s) ${missingAssetIds.join(', ')} not found`,
+        );
+      }
+
+      // Check if any asset is already assigned to an active DSD (IN_PROGRESS)
+      // First, get all active DSDs
+      const activeDsdIds = await this.prisma.dsd.findMany({
+        where: {
+          dsdStatus: DsdStatus.IN_PROGRESS,
+        },
+        select: { id: true },
+      });
+
+      if (activeDsdIds.length > 0) {
+        // Check if any of the provided assets are in those active DSDs
+        const existingAssetAssignments =
+          await this.prisma.dsdAssetsTimesheet.findMany({
+            where: {
+              assetId: { in: createDsdDto.assets },
+              dsdId: { in: activeDsdIds.map((d) => d.id) },
+            },
+            select: {
+              assetId: true,
+              dsdId: true,
+            },
+          });
+
+        if (existingAssetAssignments.length > 0) {
+          const duplicateAssetIds = [
+            ...new Set(existingAssetAssignments.map((ea) => ea.assetId)),
+          ];
+          throw new BadRequestException(
+            `Asset(s) with ID(s) ${duplicateAssetIds.join(', ')} are already assigned to active DSD(s). Please complete or approve existing DSDs first.`,
+          );
+        }
+      }
+    }
+
     // Create DSD first
     const dsd = await this.prisma.dsd.create({
       data: {
@@ -91,24 +221,49 @@ export class DsdService {
   }
 
   /**
-   * Get all DSD records with optional filtering
-   * @param filterDto - Filter criteria
-   * @returns List of DSD records
+   * Get all DSD records with optional filtering and pagination
+   * @param filterDto - Filter criteria and pagination options
+   * @returns Paginated list of DSD records with total count
    */
-  async findAll(filterDto: DsdFilterDto): Promise<DsdResponseDto[]> {
+  async findAll(
+    filterDto: DsdFilterDto,
+  ): Promise<{ data: DsdResponseDto[]; total: number }> {
     this.logger.log(`Fetching DSDs with filters: ${JSON.stringify(filterDto)}`);
 
     const where: Prisma.dsdWhereInput = {};
 
+    // Search by DSD ID (partial match)
+    if (filterDto.dsdId) {
+      where.id = {
+        contains: filterDto.dsdId,
+      };
+    }
+
+    // Filter by status
     if (filterDto.dsdStatus) {
       where.dsdStatus = filterDto.dsdStatus;
     }
 
+    // Filter by activity ID
+    if (filterDto.activityId) {
+      where.activityId = filterDto.activityId;
+    }
+
+    const page = Number(filterDto.page) || 1;
+    const limit = Number(filterDto.limit) || 10;
+    const skip = (page - 1) * limit;
+
+    // Get total count for pagination
+    const total = await this.prisma.dsd.count({ where });
+
+    // Get paginated data
     const dsds = await this.prisma.dsd.findMany({
       where,
       orderBy: {
         createdAt: 'desc',
       },
+      skip,
+      take: limit,
     });
 
     // Manually fetch employees and assets for each DSD
@@ -124,7 +279,7 @@ export class DsdService {
       }),
     );
 
-    return results;
+    return { data: results, total };
   }
 
   /**
@@ -175,25 +330,16 @@ export class DsdService {
       throw new NotFoundException(`DSD with ID ${id} not found`);
     }
 
-    if (
-      (existingDsd.dsdStatus as DsdStatus) === DsdStatus.PENDING_APPROVAL ||
-      (existingDsd.dsdStatus as DsdStatus) === DsdStatus.APPROVED
-    ) {
-      throw new BadRequestException(
-        'DSD is already completed and submitted for approval',
-      );
-    }
-
     const endTime = new Date();
 
-    // Update DSD and submit for approval
+    // Update DSD and mark as completed
     await this.prisma.dsd.update({
       where: { id },
       data: {
         endTime,
         completedQuantity: completeDsdDto.completedQuantity,
         photoafterUrl: completeDsdDto.photoafterUrl,
-        dsdStatus: DsdStatus.PENDING_APPROVAL,
+        dsdStatus: DsdStatus.COMPLETED,
         submittedAt: new Date(),
       },
     });
@@ -262,7 +408,7 @@ export class DsdService {
   ): Promise<DsdResponseDto> {
     this.logger.log(`Approving DSD with ID: ${id}`);
 
-    // Check if DSD exists and is pending approval
+    // Check if DSD exists and is completed
     const existingDsd = await this.prisma.dsd.findUnique({
       where: { id },
     });
@@ -271,9 +417,9 @@ export class DsdService {
       throw new NotFoundException(`DSD with ID ${id} not found`);
     }
 
-    if ((existingDsd.dsdStatus as DsdStatus) !== DsdStatus.PENDING_APPROVAL) {
+    if ((existingDsd.dsdStatus as DsdStatus) !== DsdStatus.COMPLETED) {
       throw new BadRequestException(
-        'DSD must be in PENDING_APPROVAL status before it can be approved',
+        'DSD must be in COMPLETED status before it can be approved',
       );
     }
 
