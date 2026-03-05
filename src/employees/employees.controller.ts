@@ -1,74 +1,47 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Body,
-  Param,
-  HttpCode,
-  HttpStatus,
-} from '@nestjs/common';
+import { Controller, Get, Param, Query, HttpStatus } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam } from '@nestjs/swagger';
 import { EmployeesService } from './employees.service';
-import { CreateEmployeeDto, EmployeeResponseDto } from './dto';
+import { EmployeeResponseDto, EmployeeFilterDto } from './dto';
 import { Public } from '../auth/decorators';
-import { ApiResponseDto } from '../common/dto';
+import { PaginatedResponseDto, ApiResponseDto } from '../common/dto';
 
 @ApiTags('Employees')
 @Controller('employees')
 export class EmployeesController {
   constructor(private readonly employeesService: EmployeesService) {}
 
-  @Post()
-  @Public()
-  @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({
-    summary: 'Create a new employee',
-    description: 'Creates a new employee record in the system.',
-  })
-  @ApiResponse({
-    status: HttpStatus.CREATED,
-    description: 'Employee created successfully',
-    type: EmployeeResponseDto,
-  })
-  @ApiResponse({
-    status: HttpStatus.CONFLICT,
-    description: 'Employee with this ID already exists',
-  })
-  @ApiResponse({
-    status: HttpStatus.BAD_REQUEST,
-    description: 'Invalid request data',
-  })
-  async createEmployee(
-    @Body() dto: CreateEmployeeDto,
-  ): Promise<ApiResponseDto<EmployeeResponseDto>> {
-    const employee = await this.employeesService.createEmployee(dto);
-    return new ApiResponseDto(
-      HttpStatus.CREATED,
-      'Employee created successfully',
-      employee,
-    );
-  }
-
   @Get()
   @Public()
   @ApiOperation({
     summary: 'Get all employees',
-    description: 'Retrieves a list of all employees in the system.',
+    description:
+      'Retrieves a list of all employees in the system with pagination support.',
   })
   @ApiResponse({
     status: HttpStatus.OK,
-    description: 'Employees retrieved successfully',
+    description: 'Employees retrieved successfully with pagination',
     type: [EmployeeResponseDto],
   })
-  async getAllEmployees(): Promise<ApiResponseDto<EmployeeResponseDto[]>> {
-    const employees = await this.employeesService.getAllEmployees();
-    return new ApiResponseDto(
+  async getAllEmployees(
+    @Query() filterDto: EmployeeFilterDto,
+  ): Promise<PaginatedResponseDto<EmployeeResponseDto>> {
+    const page = Number(filterDto.page) || 1;
+    const limit = Number(filterDto.limit) || 10;
+
+    const { data, total } = await this.employeesService.getAllEmployees(
+      page,
+      limit,
+    );
+
+    return new PaginatedResponseDto(
       HttpStatus.OK,
-      employees.length > 0
+      data.length > 0
         ? 'Employees retrieved successfully'
         : 'No employees found',
-      employees,
-      employees.length,
+      data,
+      page,
+      limit,
+      total,
     );
   }
 

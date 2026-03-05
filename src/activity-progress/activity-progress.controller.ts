@@ -4,14 +4,19 @@ import {
   Post,
   Body,
   Param,
+  Query,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam } from '@nestjs/swagger';
 import { ActivityProgressService } from './activity-progress.service';
-import { AddActivityProgressDto, ActivityProgressResponseDto } from './dto';
+import {
+  AddActivityProgressDto,
+  ActivityProgressResponseDto,
+  ActivityProgressFilterDto,
+} from './dto';
 import { Public } from '../auth/decorators';
-import { ApiResponseDto } from '../common/dto';
+import { PaginatedResponseDto } from '../common/dto';
 
 @ApiTags('Activity Progress')
 @Controller('activity-progress')
@@ -52,7 +57,7 @@ export class ActivityProgressController {
   @ApiOperation({
     summary: 'Get activity progress history',
     description:
-      'Retrieves the progress history for a specific activity. Shows all progress records made by Quantity Surveyors in chronological order.',
+      'Retrieves the progress history for a specific activity with pagination support. Shows all progress records made by Quantity Surveyors in chronological order.',
   })
   @ApiParam({
     name: 'activityId',
@@ -61,7 +66,8 @@ export class ActivityProgressController {
   })
   @ApiResponse({
     status: HttpStatus.OK,
-    description: 'Activity progress history retrieved successfully',
+    description:
+      'Activity progress history retrieved successfully with pagination',
   })
   @ApiResponse({
     status: HttpStatus.NOT_FOUND,
@@ -69,16 +75,27 @@ export class ActivityProgressController {
   })
   async getActivityProgressHistory(
     @Param('activityId') activityId: string,
-  ): Promise<ApiResponseDto<ActivityProgressResponseDto[]>> {
-    const history =
-      await this.activityProgressService.getActivityProgressHistory(activityId);
-    return new ApiResponseDto(
+    @Query() filterDto: ActivityProgressFilterDto,
+  ): Promise<PaginatedResponseDto<ActivityProgressResponseDto>> {
+    const page = Number(filterDto.page) || 1;
+    const limit = Number(filterDto.limit) || 10;
+
+    const { data, total } =
+      await this.activityProgressService.getActivityProgressHistory(
+        activityId,
+        page,
+        limit,
+      );
+
+    return new PaginatedResponseDto(
       HttpStatus.OK,
-      history.length > 0
+      data.length > 0
         ? 'Activity progress history retrieved successfully'
         : 'No activity progress history found',
-      history,
-      history.length,
+      data,
+      page,
+      limit,
+      total,
     );
   }
 }

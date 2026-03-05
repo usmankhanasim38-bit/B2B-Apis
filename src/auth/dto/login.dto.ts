@@ -13,6 +13,6 @@ export class LoginDto {
 
   @IsString()
   @IsOptional()
-  @ApiProperty({ required: false, example: 'Mozilla/5.0 (iPhone)' })
+  @ApiProperty({ required: false, example: 'Chrome/144.0.0.0' })
   deviceInfo?: string;
 }

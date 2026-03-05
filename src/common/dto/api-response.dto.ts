@@ -37,12 +37,3 @@ export class ApiResponseDto<T> {
     }
   }
 }
-
-/**
- * Generic paginated list response
- */
-export class PaginatedResponseDto<T> extends ApiResponseDto<T[]> {
-  constructor(statusCode: number, message: string, data: T[], count: number) {
-    super(statusCode, message, data, count);
-  }
-}

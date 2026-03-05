@@ -14,6 +14,9 @@ import {
   ProjectResponseDto,
   JobStatusResponseDto,
   JobListQueryDto,
+  MainActivityQueryDto,
+  SubActivityQueryDto,
+  ProjectQueryDto,
 } from './dto';
 import {
   ProjectD365Mapper,
@@ -260,26 +263,46 @@ export class ProjectsService {
   }
 
   /**
-   * Find all projects with optional location filter
-   * @param location - Optional location filter (e.g., "Downtown Dubai")
-   * @returns Array of projects
+   * Find all projects with optional location filter and pagination
+   * @param query - Query parameters including location filter and pagination
+   * @returns Paginated projects
    */
-  async findAll(location?: string): Promise<ProjectResponseDto[]> {
-    const where = location
+  async findAll(query: ProjectQueryDto): Promise<{
+    data: ProjectResponseDto[];
+    total: number;
+    page: number;
+    limit: number;
+  }> {
+    const page = Number(query.page) || 1;
+
+    const limit = Number(query.limit) || 10;
+    const skip = (page - 1) * limit;
+
+    const where = query.location
       ? {
           location: {
-            contains: location,
+            contains: query.location,
             mode: 'insensitive' as const,
           },
         }
       : {};
 
-    const projects = await this.prisma.project.findMany({
-      where,
-      orderBy: { createdAt: 'desc' },
-    });
+    const [projects, total] = await Promise.all([
+      this.prisma.project.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+      }),
+      this.prisma.project.count({ where }),
+    ]);
 
-    return projects as ProjectResponseDto[];
+    return {
+      data: projects as ProjectResponseDto[],
+      total,
+      page,
+      limit,
+    };
   }
 
   async findOne(id: string): Promise<ProjectResponseDto> {
@@ -546,22 +569,53 @@ export class ProjectsService {
 
     return roots;
   }
-  async getProjectMainTasks(projectId: string): Promise<unknown[]> {
+  async getProjectMainTasks(
+    projectId: string,
+    query: MainActivityQueryDto,
+  ): Promise<{ data: unknown[]; total: number; page: number; limit: number }> {
+    const page = Number(query.page) || 1;
+
+    const limit = Number(query.limit) || 10;
+    const skip = (page - 1) * limit;
+
     const project = await this.prisma.project.findFirst({
       where: { d365ProjectId: projectId },
     });
-    if (!project) return [];
+    if (!project) {
+      return { data: [], total: 0, page, limit };
+    }
+
     // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
     const activityClient = this.prisma[
       'activity' as keyof typeof this.prisma
     ] as any;
+
+    // Get total count
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
+    const total = await activityClient.count({
+      where: {
+        projectId: project.id,
+        outlineLevel: 1,
+      },
+    });
+
     // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
     const mainTasks = await activityClient.findMany({
       where: {
         projectId: project.id,
         outlineLevel: 1,
       },
+      select: {
+        id: true,
+        name: true,
+        unit: true,
+        activityNumber: true,
+        quantity: true,
+        status: true,
+      },
       orderBy: [{ displaySequence: 'asc' }],
+      skip,
+      take: limit,
     });
 
     // Get all activities to count subtasks for each main task
@@ -593,30 +647,67 @@ export class ProjectsService {
     }
 
     // Add subtask count to each main task
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
-    return mainTasks.map((task: any) => ({
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-return
+    const data = mainTasks.map((task: any) => ({
       ...task,
       // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument
       subtaskCount: subtaskCounts.get(task.id) || 0,
     }));
+
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+    return { data, total, page, limit };
   }
 
   /**
    * Fetch only subtasks (outlineLevel > 1, parentId = mainTaskId) from local database.
+   * @param mainTaskId - The ID of the main task
+   * @param query - Pagination query
+   * @returns Paginated subtasks
    */
-  getProjectSubtasksByMainTaskId(mainTaskId: string): Promise<unknown[]> {
+  async getProjectSubtasksByMainTaskId(
+    mainTaskId: string,
+    query: SubActivityQueryDto,
+  ): Promise<{ data: unknown[]; total: number; page: number; limit: number }> {
+    const page = Number(query.page) || 1;
+
+    const limit = Number(query.limit) || 10;
+    const skip = (page - 1) * limit;
+
     // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
     const activityClient = this.prisma[
       'activity' as keyof typeof this.prisma
     ] as any;
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
-    return activityClient.findMany({
-      where: {
-        outlineLevel: { gt: 1 },
-        parentId: mainTaskId,
+
+    const where = {
+      outlineLevel: { gt: 1 },
+      parentId: mainTaskId,
+    };
+
+    // Get total count
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
+    const total = await activityClient.count({ where });
+
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
+    const data = await activityClient.findMany({
+      where,
+      select: {
+        id: true,
+        name: true,
+        unit: true,
+        activityNumber: true,
+        quantity: true,
+        BOQamount: true,
+        BOQbudgetamount: true,
+        BOQunitRate: true,
+        status: true,
       },
       orderBy: [{ outlineLevel: 'asc' }, { displaySequence: 'asc' }],
-    }) as Promise<unknown[]>;
+      skip,
+      take: limit,
+    });
+
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+    return { data, total, page, limit };
   }
   private async enrichProjectLocation(
     d365Project: Record<string, unknown>,

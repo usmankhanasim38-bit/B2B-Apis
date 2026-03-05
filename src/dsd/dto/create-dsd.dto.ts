@@ -1,39 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import {
-  IsString,
-  IsNotEmpty,
-  IsOptional,
-  IsArray,
-  ValidateNested,
-} from 'class-validator';
-import { Type } from 'class-transformer';
-
-/**
- * DTO for employee assignment in DSD
- */
-export class DsdEmployeeDto {
-  @ApiProperty({
-    description: 'Employee ID from Dynamics 365 or user profile',
-    example: 'EMP-001',
-  })
-  @IsString()
-  @IsNotEmpty()
-  employeeId: string;
-}
-
-/**
- * DTO for asset assignment in DSD
- */
-export class DsdAssetDto {
-  @ApiProperty({
-    description: 'Asset ID from Dynamics 365 or asset management system',
-    example: 'ASSET-001',
-    required: false,
-  })
-  @IsString()
-  @IsOptional()
-  assetId?: string;
-}
+import { IsString, IsNotEmpty, IsOptional, IsArray } from 'class-validator';
 
 /**
  * DTO for creating a new Daily Site Diary record
@@ -58,24 +24,24 @@ export class CreateDsdDto {
   photobeforeUrl?: string;
 
   @ApiProperty({
-    description: 'List of employees assigned to this task',
-    type: [DsdEmployeeDto],
+    description: 'List of employee IDs assigned to this task',
+    type: [String],
+    example: ['cmmcamk640004cz85dw81bdtd', 'cmmcamk640004cz85dw81bdrt'],
     required: false,
   })
   @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => DsdEmployeeDto)
+  @IsString({ each: true })
   @IsOptional()
-  employees?: DsdEmployeeDto[];
+  employees?: string[];
 
   @ApiProperty({
-    description: 'List of assets assigned to this task',
-    type: [DsdAssetDto],
+    description: 'List of asset IDs assigned to this task',
+    type: [String],
+    example: ['cmmcamk640004cz85dw81bdgh', 'cmmcamk640004cz85dw81bgty'],
     required: false,
   })
   @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => DsdAssetDto)
+  @IsString({ each: true })
   @IsOptional()
-  assets?: DsdAssetDto[];
+  assets?: string[];
 }
