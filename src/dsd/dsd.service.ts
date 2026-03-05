@@ -12,6 +12,7 @@ import {
   ApproveDsdDto,
   DsdFilterDto,
   DsdResponseDto,
+  DsdByProjectFilterDto,
 } from './dto';
 import { DsdStatus } from '../common/enums';
 
@@ -448,10 +449,11 @@ export class DsdService {
 
   /**
    * Get DSDs grouped by project with counts and details
-   * @returns Array of projects with their DSD counts and details
+   * @param filterDto - Filter and pagination options
+   * @returns Paginated array of projects with their DSD counts and details
    */
-  async getDsdsByProject(): Promise<
-    Array<{
+  async getDsdsByProject(filterDto: DsdByProjectFilterDto): Promise<{
+    data: Array<{
       projectId: string;
       projectName: string;
       dsdCount: number;
@@ -459,9 +461,12 @@ export class DsdService {
       completedCount: number;
       approvedCount: number;
       dsds: DsdResponseDto[];
-    }>
-  > {
-    this.logger.log('Fetching DSDs grouped by project');
+    }>;
+    total: number;
+  }> {
+    this.logger.log(
+      `Fetching DSDs grouped by project with filters: ${JSON.stringify(filterDto)}`,
+    );
 
     // Get all DSDs
     const dsds = await this.prisma.dsd.findMany({
@@ -479,8 +484,20 @@ export class DsdService {
       },
     });
 
-    // Get all projects
+    // Get all projects (optionally filtered by projectId and/or search)
+    const projectWhere: Prisma.ProjectWhereInput = {};
+    if (filterDto.projectId) {
+      projectWhere.id = filterDto.projectId;
+    }
+    if (filterDto.search) {
+      projectWhere.projectName = {
+        contains: filterDto.search,
+        mode: 'insensitive',
+      };
+    }
+
     const projects = await this.prisma.project.findMany({
+      where: projectWhere,
       select: {
         id: true,
         projectName: true,
@@ -551,7 +568,17 @@ export class DsdService {
       projectData.dsds.push(this.mapToDsdResponseDto(dsd, employees, assets));
     }
 
-    return Array.from(projectDsdMap.values());
+    // Convert to array and apply pagination
+    const allResults = Array.from(projectDsdMap.values());
+    const total = allResults.length;
+
+    const page = Number(filterDto.page ?? 1);
+    const limit = Number(filterDto.limit ?? 10);
+    const skip = (page - 1) * limit;
+
+    const paginatedResults = allResults.slice(skip, skip + limit);
+
+    return { data: paginatedResults, total };
   }
 
   /**

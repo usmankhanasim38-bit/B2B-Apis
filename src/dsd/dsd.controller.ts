@@ -26,6 +26,7 @@ import {
   DsdFilterDto,
   DsdResponseDto,
   DsdByProjectDto,
+  DsdByProjectFilterDto,
 } from './dto';
 import { RequirePermissions } from '../auth/decorators';
 import { PaginatedResponseDto, ApiResponseDto } from '../common/dto';
@@ -103,19 +104,30 @@ export class DsdController {
   @ApiOperation({
     summary: 'Get DSDs grouped by project',
     description:
-      'Retrieves all DSDs grouped by project, showing how many DSDs each project has with status counts and all DSD details.',
+      'Retrieves all DSDs grouped by project, showing how many DSDs each project has with status counts and all DSD details. Supports pagination and filtering by project ID.',
   })
   @ApiResponse({
     status: HttpStatus.OK,
-    description: 'DSDs grouped by project retrieved successfully',
+    description:
+      'DSDs grouped by project retrieved successfully with pagination',
     type: [DsdByProjectDto],
   })
-  async getDsdsByProject(): Promise<ApiResponseDto<DsdByProjectDto[]>> {
-    const data = await this.dsdService.getDsdsByProject();
-    return new ApiResponseDto(
+  async getDsdsByProject(
+    @Query() filterDto: DsdByProjectFilterDto,
+  ): Promise<PaginatedResponseDto<DsdByProjectDto>> {
+    const { data, total } = await this.dsdService.getDsdsByProject(filterDto);
+    const page = Number(filterDto.page ?? 1);
+    const limit = Number(filterDto.limit ?? 10);
+
+    return new PaginatedResponseDto(
       HttpStatus.OK,
-      'DSDs grouped by project retrieved successfully',
+      data.length > 0
+        ? 'DSDs grouped by project retrieved successfully'
+        : 'No DSD records found for the specified criteria',
       data,
+      page,
+      limit,
+      total,
     );
   }
 
