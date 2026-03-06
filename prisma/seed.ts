@@ -14,12 +14,27 @@ interface RolesResult {
   timekeeperRole: Role;
 }
 
-// Load environment variables
+// Load environment variables (override: false so ECS-injected DATABASE_* are never overwritten)
 const envFile = `${process.env.NODE_ENV || 'development'}.env`;
-dotenv.config({ path: envFile });
+dotenv.config({ path: envFile, override: false });
 
-// Initialize Prisma with adapter
-const connectionString = process.env.DATABASE_URL;
+// Prefer DATABASE_URL; fallback to building from ECS-injected components (avoids secret "url" encoding issues)
+function getConnectionString(): string {
+  if (process.env.DATABASE_URL) return process.env.DATABASE_URL;
+  const host = process.env.DATABASE_HOST;
+  const port = process.env.DATABASE_PORT || '5432';
+  const user = process.env.DATABASE_USERNAME;
+  const password = process.env.DATABASE_PASSWORD;
+  const db = process.env.DATABASE_NAME;
+  if (host && user && password && db) {
+    return `postgresql://${encodeURIComponent(user)}:${encodeURIComponent(password)}@${host}:${port}/${db}?schema=public`;
+  }
+  throw new Error(
+    'Missing database config: set DATABASE_URL or DATABASE_HOST, DATABASE_USERNAME, DATABASE_PASSWORD, DATABASE_NAME',
+  );
+}
+
+const connectionString = getConnectionString();
 const pool = new Pool({ connectionString });
 const adapter = new PrismaPg(pool);
 
