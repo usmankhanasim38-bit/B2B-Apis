@@ -40,6 +40,9 @@ RUN npx prisma generate
 # Build the application
 RUN npm run build
 
+# Build the Prisma seed (compiled JS for ECS one-off task; no ts-node in runner)
+RUN npm run build:seed
+
 # Stage 3: Runner
 FROM --platform=linux/amd64 node:20-alpine AS runner
 WORKDIR /app

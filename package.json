@@ -26,6 +26,8 @@
     "prisma:migrate:reset": "prisma migrate reset",
     "prisma:studio": "prisma studio",
     "prisma:seed": "prisma db seed",
+    "prisma:seed:dev": "ts-node prisma/seed.ts",
+    "build:seed": "tsc -p tsconfig.seed.json",
     "db:push": "prisma db push",
     "docker:up": "docker compose up -d",
     "docker:down": "docker compose down",
@@ -125,6 +127,6 @@
     ]
   },
   "prisma": {
-    "seed": "ts-node prisma/seed.ts"
+    "seed": "node dist/prisma/seed.js"
   }
 }
