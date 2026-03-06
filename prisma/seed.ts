@@ -35,7 +35,15 @@ function getConnectionString(): string {
 }
 
 const connectionString = getConnectionString();
-const pool = new Pool({ connectionString });
+// RDS requires SSL; "no encryption" causes pg_hba.conf to reject the connection
+const useSsl =
+  process.env.DATABASE_HOST != null ||
+  process.env.NODE_ENV === 'staging' ||
+  process.env.NODE_ENV === 'production';
+const pool = new Pool({
+  connectionString,
+  ssl: useSsl ? { rejectUnauthorized: false } : false,
+});
 const adapter = new PrismaPg(pool);
 
 const prisma = new PrismaClient({ adapter });

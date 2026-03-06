@@ -19,7 +19,15 @@ export class PrismaService
 
   constructor(private readonly configService: ConfigService) {
     const connectionString = configService.get<string>('database.url');
-    const pool = new Pool({ connectionString });
+    const env = configService.get<string>('environment');
+    const useSsl =
+      env === 'staging' ||
+      env === 'production' ||
+      configService.get<string>('database.host') != null;
+    const pool = new Pool({
+      connectionString,
+      ssl: useSsl ? { rejectUnauthorized: false } : false,
+    });
     const adapter = new PrismaPg(pool);
 
     super({
