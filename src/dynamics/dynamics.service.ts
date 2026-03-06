@@ -34,16 +34,30 @@ export class DynamicsService {
     this.logger.debug(`Querying entity: ${entityName}`);
 
     const top = options?.defaultTop ?? query.$top;
+    const queryOptions: {
+      $filter?: string;
+      $select?: string;
+      $top?: number;
+      $skip?: number;
+      $orderby?: string;
+      $count?: boolean;
+      'cross-company'?: boolean;
+    } = {
+      $filter: query.$filter,
+      $select: query.$select,
+      $top: top,
+      $skip: query.$skip,
+      $orderby: query.$orderby,
+      $count: query.$count,
+    };
+
+    if (query['cross-company']) {
+      queryOptions['cross-company'] = true;
+    }
+
     const odataResponse = await this.dynamicsHttpService.queryEntity(
       entityName,
-      {
-        $filter: query.$filter,
-        $select: query.$select,
-        $top: top,
-        $skip: query.$skip,
-        $orderby: query.$orderby,
-        $count: query.$count,
-      },
+      queryOptions,
     );
 
     return {
@@ -125,13 +139,14 @@ export class DynamicsService {
    */
   async getAssets(projectId: string): Promise<DynamicsEntityResponseDto> {
     this.logger.log(`🚀 [ASSETS] Fetching assets for project: ${projectId}`);
-    this.logger.debug(`[ASSETS] DataAreaId: tm`);
 
-    const filter = `CustProjId eq '${projectId}' and dataAreaId eq 'tm'`;
-    this.logger.debug(`[ASSETS] OData Filter: ${filter}`);
+    const safeProjectId = projectId.replace(/'/g, "''");
+    const filter = `CustProjId eq '${safeProjectId}'`;
+    this.logger.debug(`[ASSETS] OData Filter: ${filter} (cross-company=true)`);
 
     const result = await this.queryEntity('TILeaseTables', {
       $filter: filter,
+      'cross-company': true,
     });
 
     this.logger.log(
@@ -144,10 +159,40 @@ export class DynamicsService {
         `   1) Project ID '${projectId}' doesn't exist in TILeaseTables`,
       );
       this.logger.warn(
-        `   2) dataAreaId='tm' might be incorrect for this project`,
+        `   2) Project has no assets/leases assigned in any company (cross-company query)`,
       );
       this.logger.warn(
-        `   3) Service account might have limited data access (different permissions than your manual test)`,
+        `   3) Service account might have limited data access permissions`,
+      );
+    }
+
+    return result;
+  }
+
+  /**
+   * Get Warehouse location data by WarehouseId.
+   * @param warehouseId - The warehouse ID (typically same as project ID)
+   * @returns Warehouse data from D365 F&O including latitude/longitude
+   */
+  async getWarehouse(warehouseId: string): Promise<DynamicsEntityResponseDto> {
+    this.logger.log(
+      `🚀 [WAREHOUSE] Fetching warehouse location for: ${warehouseId}`,
+    );
+
+    const filter = `WarehouseId eq '${warehouseId}'`;
+    this.logger.debug(`[WAREHOUSE] OData Filter: ${filter} (cross-company)`);
+
+    const result = await this.queryEntity('Warehouses', {
+      $filter: filter,
+    });
+
+    this.logger.log(
+      `✅ [WAREHOUSE] Successfully fetched ${result.value?.length ?? 0} warehouse records`,
+    );
+
+    if (result.value?.length === 0) {
+      this.logger.warn(
+        `⚠️ [WAREHOUSE] No warehouse found for WarehouseId: ${warehouseId}`,
       );
     }
 

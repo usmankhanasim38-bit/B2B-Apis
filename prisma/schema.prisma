@@ -170,6 +170,9 @@ model Project {
   dataAreaId    String?
 
   // Location fields
+  Latitude        Float?    // e.g., 25.276987
+  Longitude       Float?    // e.g., 55.296249
+
   location          String?    // e.g., "Downtown Dubai"
   locationCity      String?    // e.g., "DUBAI"
   locationFullAddress   String?    // Full address from D365
@@ -323,11 +326,21 @@ model employee {
 
 model asset {
   id           String   @id @default(cuid())
-  assetId      String   @unique
-  assetCode    String?  // Store asset code or number for reference
-  assetName    String?  // Name or description of the asset
+  assetId      String   
+  assetSubTypeId String?  // Name of asset
+  LeaseNumber String?  // "TM-Lease-Z-000015",
+  currencyCode String?  // "AED"
+  leaseType String?  // "Hourly"
+  fuel String?  // 
+  custAccount String  // "IC000012",
+  custProjId String  // "CP000012",
+  startDate DateTime?  // lease start date
+  endDate DateTime?  // lease end date
+  leaseRate Float?  // lease rate 
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+  @@unique([assetId, custProjId])
+  @@index ([custProjId])
   @@index([assetId])
   @@map("assets")
 }

@@ -1,9 +1,4 @@
-import {
-  Injectable,
-  Logger,
-  ConflictException,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma';
 import { CreateAssetDto, AssetResponseDto } from './dto';
@@ -22,22 +17,12 @@ export class AssetsService {
   async createAsset(dto: CreateAssetDto): Promise<AssetResponseDto> {
     this.logger.log(`Creating asset with ID: ${dto.assetId}`);
 
-    // Check if asset with the same assetId already exists
-    const existingAsset = await this.prisma.asset.findUnique({
-      where: { assetId: dto.assetId },
-    });
-
-    if (existingAsset) {
-      throw new ConflictException(
-        `Asset with ID ${dto.assetId} already exists`,
-      );
-    }
-
     const asset = await this.prisma.asset.create({
       data: {
         assetId: dto.assetId,
-        assetCode: dto.assetCode,
-        assetName: dto.assetName,
+        assetSubTypeId: dto.assetCode || null,
+        custAccount: '',
+        custProjId: dto.assetId, // Using assetId as custProjId for manual entry
       },
     });
 
@@ -95,6 +80,42 @@ export class AssetsService {
   }
 
   /**
+   * Get assets by project ID (custProjId)
+   * @param projectId - Project ID (custProjId)
+   * @param page - Page number
+   * @param limit - Items per page
+   * @returns Paginated list of assets for the project
+   */
+  async getAssetsByProjectId(
+    projectId: string,
+    page: number = 1,
+    limit: number = 10,
+  ): Promise<{ data: AssetResponseDto[]; total: number }> {
+    this.logger.log(`Fetching assets for project: ${projectId}`);
+
+    const skip = (page - 1) * limit;
+
+    // Get total count for this project
+    const total = await this.prisma.asset.count({
+      where: { custProjId: projectId },
+    });
+
+    // Get paginated data for this project
+    const assets = await this.prisma.asset.findMany({
+      where: { custProjId: projectId },
+      orderBy: { createdAt: 'desc' },
+      skip,
+      take: limit,
+    });
+
+    const data = assets.map((asset) => this.mapToAssetResponseDto(asset));
+
+    this.logger.log(`Found ${total} assets for project ${projectId}`);
+
+    return { data, total };
+  }
+
+  /**
    * Map Prisma asset object to AssetResponseDto
    * @param asset - Prisma asset object
    * @returns AssetResponseDto
@@ -105,8 +126,18 @@ export class AssetsService {
     return {
       id: asset.id,
       assetId: asset.assetId,
-      assetCode: asset.assetCode,
-      assetName: asset.assetName,
+      assetSubTypeId: asset.assetSubTypeId,
+      LeaseNumber: asset.LeaseNumber,
+      currencyCode: asset.currencyCode,
+      leaseType: asset.leaseType,
+      fuel: asset.fuel,
+      custAccount: asset.custAccount,
+      custProjId: asset.custProjId,
+      startDate: asset.startDate,
+      endDate: asset.endDate,
+      leaseRate: asset.leaseRate,
+      assetCode: asset.assetSubTypeId || '',
+      assetName: asset.assetSubTypeId || '', // Using assetSubTypeId as name
       createdAt: asset.createdAt,
       updatedAt: asset.updatedAt,
     };

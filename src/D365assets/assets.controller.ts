@@ -40,6 +40,47 @@ export class AssetsController {
     );
   }
 
+  @Get('project/:projectId')
+  @Public()
+  @ApiOperation({
+    summary: 'Get assets by project ID',
+    description: 'Retrieves all assets associated with a specific project.',
+  })
+  @ApiParam({
+    name: 'projectId',
+    description: 'Project ID (D365 Project ID)',
+    example: 'PIE20221006',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Assets retrieved successfully',
+    type: [AssetResponseDto],
+  })
+  async getAssetsByProjectId(
+    @Param('projectId') projectId: string,
+    @Query() filterDto: AssetFilterDto,
+  ): Promise<PaginatedResponseDto<AssetResponseDto>> {
+    const page = Number(filterDto.page) || 1;
+    const limit = Number(filterDto.limit) || 10;
+
+    const { data, total } = await this.assetsService.getAssetsByProjectId(
+      projectId,
+      page,
+      limit,
+    );
+
+    return new PaginatedResponseDto(
+      HttpStatus.OK,
+      data.length > 0
+        ? `Found ${total} asset(s) for project ${projectId}`
+        : `No assets found for project ${projectId}`,
+      data,
+      page,
+      limit,
+      total,
+    );
+  }
+
   @Get(':id')
   @Public()
   @ApiOperation({

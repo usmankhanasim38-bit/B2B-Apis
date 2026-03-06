@@ -44,4 +44,10 @@ export class DynamicsQueryDto {
   @IsBoolean()
   @IsOptional()
   $count?: boolean;
+
+  /** Enable cross-company query (query across all companies/data areas) */
+  @Type(() => Boolean)
+  @IsBoolean()
+  @IsOptional()
+  'cross-company'?: boolean;
 }

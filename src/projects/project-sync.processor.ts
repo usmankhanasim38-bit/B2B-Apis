@@ -35,10 +35,10 @@ export class ProjectSyncProcessor extends WorkerHost {
         dataAreaId,
       );
 
-      // Mark project portion as 50% complete
-      await job.updateProgress(50);
+      // Mark project portion as 33% complete
+      await job.updateProgress(33);
       await this.projectsService.updateJobStatus(job.id as string, 'ACTIVE', {
-        progress: 50,
+        progress: 33,
       });
 
       // Step 2: Sync project activities (tasks & subtasks) from TIProjectPlans
@@ -48,10 +48,22 @@ export class ProjectSyncProcessor extends WorkerHost {
           dataAreaId,
         );
 
+      // Mark activities portion as 66% complete
+      await job.updateProgress(66);
+      await this.projectsService.updateJobStatus(job.id as string, 'ACTIVE', {
+        progress: 66,
+      });
+
+      // Step 3: Sync project assets (leases) from TILeaseTables
+      const assetsResult = await this.projectsService.syncProjectAssetsFromD365(
+        projectId,
+        dataAreaId,
+      );
+
       const duration = Date.now() - startTime;
 
       this.logger.log(
-        `Job ${job.id} completed successfully in ${duration}ms. Project: ${projectId}, activities: ${activitiesResult.count}`,
+        `Job ${job.id} completed successfully in ${duration}ms. Project: ${projectId}, activities: ${activitiesResult.count}, assets: ${assetsResult.count}`,
       );
 
       // Update job progress to 100%
@@ -76,6 +88,7 @@ export class ProjectSyncProcessor extends WorkerHost {
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
         project: projectResult,
         activities: activitiesResult,
+        assets: assetsResult,
       };
     } catch (error) {
       this.logger.error(
