@@ -40,6 +40,25 @@ const adapter = new PrismaPg(pool);
 
 const prisma = new PrismaClient({ adapter });
 
+/** Log connection info (no secrets) for debugging P1010 / "denied access" in ECS. */
+async function logConnectionInfo(): Promise<void> {
+  const user = process.env.DATABASE_USERNAME ?? '(from URL)';
+  const db = process.env.DATABASE_NAME ?? '(from URL)';
+  console.log(`Connecting as user: ${user}, database: ${db}`);
+  try {
+    const r = await pool.query<{ u: string; d: string }>(
+      'SELECT current_user AS u, current_database() AS d',
+    );
+    const row = r.rows[0];
+    if (row)
+      console.log(
+        `PostgreSQL current_user: ${row.u}, current_database: ${row.d}`,
+      );
+  } catch (e) {
+    console.warn('Could not run connection check query:', (e as Error).message);
+  }
+}
+
 const SALT_ROUNDS = 12;
 
 async function hashPassword(password: string): Promise<string> {
@@ -941,6 +960,7 @@ async function createEmployeesTable() {
 
 async function main() {
   console.log('🌱 Starting database seed...\n');
+  await logConnectionInfo();
 
   try {
     const permissions = await createPermissions();
@@ -964,6 +984,16 @@ async function main() {
     console.log('\n⚠️  All users must change their password on first login\n');
   } catch (error) {
     console.error('❌ Error seeding database:', error);
+    if (
+      error &&
+      typeof error === 'object' &&
+      'code' in error &&
+      (error as { code: string }).code === 'P1010'
+    ) {
+      console.error(
+        '\n💡 P1010 = DatabaseAccessDenied. Ensure the ECS task secret (tanseeq-rds-master-password-uat) uses the RDS *master* user (e.g. tanseeq_admin) with full rights on DB "tanseeq". If using a restricted user, grant: GRANT ALL ON ALL TABLES IN SCHEMA public TO <user>; GRANT USAGE, CREATE ON SCHEMA public TO <user>;',
+      );
+    }
     throw error;
   }
 }
