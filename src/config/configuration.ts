@@ -52,4 +52,15 @@ export default () => ({
     password: process.env.REDIS_PASSWORD,
     db: parseInt(process.env.REDIS_DB || '0', 10),
   },
+
+  aws: {
+    region: process.env.AWS_REGION,
+    accessKeyId: process.env.AWS_ACCESS_KEY_ID,
+    secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
+    s3Bucket: process.env.AWS_BUCKET_NAME || process.env.AWS_S3_BUCKET,
+    presignedUrlExpiresIn: parseInt(
+      process.env.AWS_PRESIGNED_URL_EXPIRES_IN || '900',
+      10,
+    ),
+  },
 });

@@ -112,6 +112,30 @@ class EnvironmentVariables {
   @IsNumber()
   @IsOptional()
   D365_TIMEOUT?: number;
+
+  @IsString()
+  @IsOptional()
+  AWS_REGION?: string;
+
+  @IsString()
+  @IsOptional()
+  AWS_ACCESS_KEY_ID?: string;
+
+  @IsString()
+  @IsOptional()
+  AWS_SECRET_ACCESS_KEY?: string;
+
+  @IsString()
+  @IsOptional()
+  AWS_S3_BUCKET?: string;
+
+  @IsString()
+  @IsOptional()
+  AWS_BUCKET_NAME?: string;
+
+  @IsNumber()
+  @IsOptional()
+  AWS_PRESIGNED_URL_EXPIRES_IN?: number;
 }
 
 export function validate(config: Record<string, unknown>) {
