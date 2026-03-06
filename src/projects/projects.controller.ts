@@ -26,9 +26,10 @@ import {
   SubActivityQueryDto,
   ProjectQueryDto,
 } from './dto';
-import { RequirePermissions } from '../auth/decorators';
+import { RequirePermissions, CurrentUser } from '../auth/decorators';
 import { PaginatedResponseDto } from '../common/dto';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
+import type { User } from '@prisma/client';
 
 @ApiTags('Projects')
 @Controller('projects')
@@ -116,7 +117,7 @@ export class ProjectsController {
   @ApiOperation({
     summary: 'Get all projects',
     description:
-      'Retrieve all projects from local database with pagination. Supports filtering by location.',
+      'Retrieve all projects from local database with pagination. Supports filtering by location. For foreman, QS, and PM roles, only returns their assigned projects. Super admin sees all projects.',
   })
   @ApiOkResponse({
     description: 'List of all projects with pagination',
@@ -124,9 +125,12 @@ export class ProjectsController {
   })
   async findAll(
     @Query() query: ProjectQueryDto,
+    @CurrentUser() currentUser: User,
   ): Promise<PaginatedResponseDto<ProjectResponseDto>> {
-    const { data, total, page, limit } =
-      await this.projectsService.findAll(query);
+    const { data, total, page, limit } = await this.projectsService.findAll(
+      query,
+      currentUser,
+    );
     return new PaginatedResponseDto(
       HttpStatus.OK,
       data.length > 0 ? 'Projects retrieved successfully' : 'No projects found',

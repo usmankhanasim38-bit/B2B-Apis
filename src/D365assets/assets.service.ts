@@ -20,7 +20,7 @@ export class AssetsService {
     const asset = await this.prisma.asset.create({
       data: {
         assetId: dto.assetId,
-        assetSubTypeId: dto.assetCode || null,
+        assetSubTypeId: null,
         custAccount: '',
         custProjId: dto.assetId, // Using assetId as custProjId for manual entry
       },
@@ -126,7 +126,8 @@ export class AssetsService {
     return {
       id: asset.id,
       assetId: asset.assetId,
-      assetSubTypeId: asset.assetSubTypeId,
+
+      assetSubType: asset.assetSubTypeId?.replace(/_/g, ' ') || null,
       LeaseNumber: asset.LeaseNumber,
       currencyCode: asset.currencyCode,
       leaseType: asset.leaseType,
@@ -136,8 +137,6 @@ export class AssetsService {
       startDate: asset.startDate,
       endDate: asset.endDate,
       leaseRate: asset.leaseRate,
-      assetCode: asset.assetSubTypeId || '',
-      assetName: asset.assetSubTypeId || '', // Using assetSubTypeId as name
       createdAt: asset.createdAt,
       updatedAt: asset.updatedAt,
     };

@@ -22,6 +22,17 @@ export class UserQueryDto {
   @ApiProperty({ required: false })
   roleId?: string;
 
+  // Filter by role slug (e.g., 'foreman', 'quantity_surveyor',
+  @IsString()
+  @IsOptional()
+  @ApiProperty({
+    required: false,
+    description: 'Filter users by role slug',
+    example: 'foreman',
+    enum: ['foreman', 'quantity_surveyor', 'project_manager'],
+  })
+  roleSlug?: string;
+
   /** Filter by active status */
   @Type(() => Boolean)
   @IsBoolean()

@@ -93,7 +93,7 @@ export class UsersService {
   }
 
   async findAll(query: UserQueryDto) {
-    const { page = 1, limit = 10, search, roleId, isActive } = query;
+    const { page = 1, limit = 10, search, roleId, roleSlug, isActive } = query;
     const skip = (page - 1) * limit;
 
     const where: Record<string, unknown> = {};
@@ -108,6 +108,11 @@ export class UsersService {
     }
 
     if (roleId) where.roleId = roleId;
+    if (roleSlug) {
+      where.role = {
+        slug: roleSlug,
+      };
+    }
     if (isActive !== undefined) where.isActive = isActive;
 
     const [data, total] = await Promise.all([
