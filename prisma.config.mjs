@@ -1,8 +1,6 @@
 /**
- * Minimal ESM config for Prisma 7 so the CLI can parse it.
- * Use this when prisma.config.js (CJS) causes "Failed to parse syntax" errors.
- * DATABASE_URL in containers (e.g. ECS) comes from the task definition; schema.prisma
- * also has url = env("DATABASE_URL") so migrate deploy works without relying on this file.
+ * Prisma 7 config (ESM). Connection URL lives here; see https://pris.ly/d/config-datasource
+ * DATABASE_URL in containers (e.g. ECS) comes from the task definition.
  */
 import dotenv from 'dotenv';
 import { existsSync } from 'fs';
@@ -12,6 +10,8 @@ const envFile = `${process.env.NODE_ENV || 'development'}.env`;
 const envPath = resolve(process.cwd(), envFile);
 if (existsSync(envPath)) {
   dotenv.config({ path: envPath });
+} else {
+  dotenv.config(); // fallback to .env
 }
 
 export default {

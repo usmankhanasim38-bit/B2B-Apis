@@ -8,7 +8,6 @@ export default tseslint.config(
   {
     ignores: [
       'eslint.config.mjs',
-      'prisma.config.d.ts',
       'prisma/seed.d.ts',
     ],
   },
