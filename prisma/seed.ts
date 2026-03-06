@@ -35,11 +35,17 @@ function getConnectionString(): string {
 }
 
 const connectionString = getConnectionString();
-// RDS requires SSL; "no encryption" causes pg_hba.conf to reject the connection
+// RDS requires SSL; local Postgres usually does not. Enable SSL only for remote hosts.
+const host = process.env.DATABASE_HOST ?? '';
+const isLocalHost =
+  !host ||
+  host === 'localhost' ||
+  host === '127.0.0.1' ||
+  host.startsWith('127.');
 const useSsl =
-  process.env.DATABASE_HOST != null ||
   process.env.NODE_ENV === 'staging' ||
-  process.env.NODE_ENV === 'production';
+  process.env.NODE_ENV === 'production' ||
+  (host && !isLocalHost);
 const pool = new Pool({
   connectionString,
   ssl: useSsl ? { rejectUnauthorized: false } : false,

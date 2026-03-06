@@ -20,10 +20,14 @@ export class PrismaService
   constructor(private readonly configService: ConfigService) {
     const connectionString = configService.get<string>('database.url');
     const env = configService.get<string>('environment');
+    const host = configService.get<string>('database.host') ?? '';
+    const isLocalHost =
+      !host ||
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host.startsWith('127.');
     const useSsl =
-      env === 'staging' ||
-      env === 'production' ||
-      configService.get<string>('database.host') != null;
+      env === 'staging' || env === 'production' || (host && !isLocalHost);
     const pool = new Pool({
       connectionString,
       ssl: useSsl ? { rejectUnauthorized: false } : false,
