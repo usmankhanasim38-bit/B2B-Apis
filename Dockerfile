@@ -56,6 +56,8 @@ COPY --from=deps --chown=nestjs:nodejs /app/node_modules ./node_modules
 COPY --from=builder --chown=nestjs:nodejs /app/dist ./dist
 COPY --from=builder --chown=nestjs:nodejs /app/prisma ./prisma
 COPY --from=builder --chown=nestjs:nodejs /app/package*.json ./
+# Prisma 7: config file required for migrate (reset/deploy) — provides datasource.url from env
+COPY --from=builder --chown=nestjs:nodejs /app/prisma.config.mjs ./
 
 # Generate Prisma client in runner stage
 RUN npx prisma generate
