@@ -162,6 +162,8 @@ export class ProjectsService {
               locationCity: enrichedData.locationCity,
               locationFullAddress: enrichedData.locationFullAddress,
               customerAccount: enrichedData.customerAccount,
+              Latitude: enrichedData.Latitude,
+              Longitude: enrichedData.Longitude,
               updatedAt: new Date(),
             },
           })
@@ -497,6 +499,110 @@ export class ProjectsService {
 
     return { count: activities.length };
   }
+
+  /**
+   * Sync project assets (leases) from D365 TILeaseTables into local asset table.
+   * Runs as part of the project sync background job.
+   */
+  async syncProjectAssetsFromD365(
+    projectId: string,
+    dataAreaId: string,
+  ): Promise<{ count: number }> {
+    this.logger.log(
+      `Starting asset sync for project: ${projectId}, dataAreaId: ${dataAreaId}`,
+    );
+
+    // 1️⃣ Find local project
+    const localProject = await this.prisma.project.findFirst({
+      where: {
+        d365ProjectId: projectId,
+        dataAreaId: dataAreaId,
+      },
+    });
+
+    if (!localProject) {
+      this.logger.warn(
+        `Cannot sync assets: local project not found for D365 project ${projectId} and dataAreaId ${dataAreaId}`,
+      );
+      return { count: 0 };
+    }
+
+    // 2️⃣ Fetch from D365
+    const odata = await this.dynamicsService.getAssets(projectId);
+
+    type D365AssetRow = {
+      Asset?: string;
+      AssetSubTypeId?: string;
+      LeaseNumber?: string;
+      Currency?: string;
+      LeaseType?: string;
+      Fuel?: string;
+      CustAccount?: string;
+      CustProjId?: string;
+      StartDate?: string;
+      EndDate?: string;
+      LeaseRate?: number;
+      dataAreaId?: string;
+    };
+
+    const rows = odata.value as D365AssetRow[];
+    if (!rows.length) {
+      this.logger.log(
+        `No assets found in D365 for project ${projectId}, skipping asset sync`,
+      );
+      return { count: 0 };
+    }
+
+    this.logger.log(`D365 returned ${rows.length} assets`);
+
+    // 3️⃣ Map and upsert assets
+    const assetUpserts = rows.map((row: D365AssetRow) => {
+      const assetData = {
+        assetId: row.Asset || '',
+        assetSubTypeId: row.AssetSubTypeId || null,
+        LeaseNumber: row.LeaseNumber || null,
+        currencyCode: row.Currency || null,
+        leaseType: row.LeaseType || null,
+        fuel: row.Fuel || null,
+        custAccount: row.CustAccount || '',
+        custProjId: row.CustProjId || projectId,
+        startDate: row.StartDate ? new Date(row.StartDate) : null,
+        endDate: row.EndDate ? new Date(row.EndDate) : null,
+        leaseRate: row.LeaseRate || null,
+      };
+
+      // Upsert based on assetId + custProjId
+      return this.prisma.asset.upsert({
+        where: {
+          assetId_custProjId: {
+            assetId: assetData.assetId,
+            custProjId: assetData.custProjId,
+          },
+        },
+        update: {
+          assetSubTypeId: assetData.assetSubTypeId,
+          LeaseNumber: assetData.LeaseNumber,
+          currencyCode: assetData.currencyCode,
+          leaseType: assetData.leaseType,
+          fuel: assetData.fuel,
+          custAccount: assetData.custAccount,
+          startDate: assetData.startDate,
+          endDate: assetData.endDate,
+          leaseRate: assetData.leaseRate,
+          updatedAt: new Date(),
+        },
+        create: assetData,
+      });
+    });
+
+    // 4️⃣ Execute all upserts in parallel
+    const assets = await Promise.all(assetUpserts);
+
+    this.logger.log(`Synced ${assets.length} assets for project ${projectId}`);
+
+    return { count: assets.length };
+  }
+
   /**
    * Return local activity hierarchy (tasks & subtasks) for a given D365 ProjectID.
    */
@@ -718,6 +824,8 @@ export class ProjectsService {
     locationCity?: string | null;
     locationFullAddress?: string | null;
     customerAccount?: string | null;
+    Latitude?: number | null;
+    Longitude?: number | null;
   }> {
     try {
       const customerAccount = d365Project.CustomerAccount as string;
@@ -747,7 +855,39 @@ export class ProjectsService {
         locationCity: addressData.city || null,
         locationFullAddress: addressData.fullPrimaryAddress || null,
         customerAccount: customerAccount || null,
+        Latitude: null as number | null,
+        Longitude: null as number | null,
       };
+
+      // Fetch warehouse location (Latitude/Longitude) using project ID as WarehouseId
+      try {
+        this.logger.debug(
+          `Fetching warehouse location for project ${projectId}`,
+        );
+        const warehouseData =
+          await this.dynamicsService.getWarehouse(projectId);
+
+        if (warehouseData.value && warehouseData.value.length > 0) {
+          const warehouse = warehouseData.value[0];
+          locationData.Latitude =
+            (warehouse.PrimaryAddressLatitude as number) || null;
+          locationData.Longitude =
+            (warehouse.PrimaryAddressLongitude as number) || null;
+
+          this.logger.log(
+            `✅ Warehouse coordinates fetched: Lat ${locationData.Latitude}, Long ${locationData.Longitude}`,
+          );
+        } else {
+          this.logger.warn(
+            `⚠️ No warehouse found for project ${projectId}, coordinates will be null`,
+          );
+        }
+      } catch (warehouseError) {
+        this.logger.warn(
+          `Failed to fetch warehouse location for ${projectId}: ${warehouseError instanceof Error ? warehouseError.message : 'Unknown error'}`,
+        );
+        // Continue without warehouse coordinates
+      }
 
       this.logger.log(
         `✅ Location enriched: ${location || 'Unknown'} (${customerAccount})`,

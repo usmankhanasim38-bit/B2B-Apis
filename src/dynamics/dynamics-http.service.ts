@@ -24,6 +24,7 @@ export interface ODataQueryOptions {
   $skip?: number;
   $orderby?: string;
   $count?: boolean;
+  'cross-company'?: boolean;
 }
 
 @Injectable()
@@ -135,6 +136,9 @@ export class DynamicsHttpService {
     }
     if (queryOptions?.$count) {
       queryParts.push(`$count=true`);
+    }
+    if (queryOptions?.['cross-company']) {
+      queryParts.push(`cross-company=true`);
     }
 
     const fullUrl =
