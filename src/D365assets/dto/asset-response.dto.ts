@@ -10,8 +10,12 @@ export class AssetResponseDto {
   @ApiProperty({ example: 'M05 079' })
   assetId: string;
 
-  @ApiProperty({ example: 'Plate_Compactor', required: false })
-  assetSubTypeId?: string | null;
+  @ApiProperty({
+    example: 'Plate Compactor',
+    required: false,
+    description: 'Formatted asset sub-type with spaces',
+  })
+  assetSubType?: string | null;
 
   @ApiProperty({ example: 'TM-Lease-Z-001823', required: false })
   LeaseNumber?: string | null;
@@ -39,12 +43,6 @@ export class AssetResponseDto {
 
   @ApiProperty({ example: 6.66, required: false })
   leaseRate?: number | null;
-
-  @ApiProperty({ example: 'EQ-2024-001', required: false })
-  assetCode?: string | null;
-
-  @ApiProperty({ example: 'Excavator CAT 320', required: false })
-  assetName?: string | null;
 
   @ApiProperty()
   createdAt: Date;
