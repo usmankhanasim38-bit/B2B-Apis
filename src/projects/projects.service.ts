@@ -1,3 +1,9 @@
+/* eslint-disable @typescript-eslint/no-unsafe-assignment */
+/* eslint-disable @typescript-eslint/no-unsafe-member-access */
+/* eslint-disable @typescript-eslint/no-unsafe-call */
+/* eslint-disable @typescript-eslint/no-unsafe-return */
+/* eslint-disable @typescript-eslint/no-unsafe-argument */
+
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
@@ -269,7 +275,10 @@ export class ProjectsService {
    * @param query - Query parameters including location filter and pagination
    * @returns Paginated projects
    */
-  async findAll(query: ProjectQueryDto): Promise<{
+  async findAll(
+    query: ProjectQueryDto,
+    currentUser?: { id: string; role?: { slug: string }; roleSlug?: string },
+  ): Promise<{
     data: ProjectResponseDto[];
     total: number;
     page: number;
@@ -280,7 +289,7 @@ export class ProjectsService {
     const limit = Number(query.limit) || 10;
     const skip = (page - 1) * limit;
 
-    const where = query.location
+    const where: any = query.location
       ? {
           location: {
             contains: query.location,
@@ -288,6 +297,39 @@ export class ProjectsService {
           },
         }
       : {};
+
+    // Filter by user role: if user is foreman, QS, or PM, only show their assigned projects
+    if (currentUser) {
+      const restrictedRoles = [
+        'foreman',
+        'quantity_surveyor',
+        'project_manager',
+      ];
+
+      // Assuming currentUser has populated role with slug
+      const userRoleSlug = currentUser.role?.slug || currentUser.roleSlug;
+
+      if (userRoleSlug && restrictedRoles.includes(userRoleSlug)) {
+        // Get user's project IDs from assignments
+        const userAssignments = await this.prisma.projectAssignment.findMany({
+          where: {
+            userId: currentUser.id,
+            isActive: true,
+          },
+          select: {
+            projectId: true,
+          },
+        });
+
+        const assignedProjectIds = userAssignments.map((a) => a.projectId);
+
+        // Add to where clause - user can only see their assigned projects
+        where.id = {
+          in: assignedProjectIds,
+        };
+      }
+      // If user is super_admin or other role, they see all projects (no additional filter)
+    }
 
     const [projects, total] = await Promise.all([
       this.prisma.project.findMany({
@@ -350,7 +392,7 @@ export class ProjectsService {
     dataAreaId: string,
   ): Promise<{ count: number }> {
     // ESLint: Dynamic Prisma model access is intentional for activity model
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+
     const activityClient = this.prisma[
       'activity' as keyof typeof this.prisma
     ] as any;
@@ -441,7 +483,7 @@ export class ProjectsService {
           budgetLinesLookup,
         },
       );
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
+
       return activityClient.upsert({
         where: { taskElementId: mapped.taskElementId },
         update: mapped,
@@ -459,7 +501,7 @@ export class ProjectsService {
       parentTaskId: string | null;
       parentId: string | null;
     };
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
+
     const allForProject = (await activityClient.findMany({
       where: { projectId: localProject.id },
       select: { id: true, taskId: true, parentTaskId: true, parentId: true },
@@ -479,7 +521,6 @@ export class ProjectsService {
       if (!parentId || parentId === act.parentId) continue;
 
       parentUpdates.push(
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
         activityClient.update({
           where: { id: act.id },
           data: { parentId },
@@ -629,11 +670,11 @@ export class ProjectsService {
       outlineLevel: number | null;
       parentId: string | null;
     };
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+
     const activityClient = this.prisma[
       'activity' as keyof typeof this.prisma
     ] as any;
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
+
     const activities = (await activityClient.findMany({
       where: { projectId: project.id },
       orderBy: [{ outlineLevel: 'asc' }, { displaySequence: 'asc' }],
@@ -691,13 +732,12 @@ export class ProjectsService {
       return { data: [], total: 0, page, limit };
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
     const activityClient = this.prisma[
       'activity' as keyof typeof this.prisma
     ] as any;
 
     // Get total count
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
+
     const total = await activityClient.count({
       where: {
         projectId: project.id,
@@ -705,7 +745,6 @@ export class ProjectsService {
       },
     });
 
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
     const mainTasks = await activityClient.findMany({
       where: {
         projectId: project.id,
@@ -725,7 +764,7 @@ export class ProjectsService {
     });
 
     // Get all activities to count subtasks for each main task
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
+
     const allActivities = await activityClient.findMany({
       where: {
         projectId: project?.id,
@@ -741,26 +780,23 @@ export class ProjectsService {
     const subtaskCounts = new Map<string, number>();
 
     for (const activity of allActivities) {
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
       if (activity.parentId && activity.outlineLevel > 1) {
         subtaskCounts.set(
-          // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument
           activity.parentId,
-          // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument
+
           (subtaskCounts.get(activity.parentId) || 0) + 1,
         );
       }
     }
 
     // Add subtask count to each main task
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-return
+
     const data = mainTasks.map((task: any) => ({
       ...task,
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument
+
       subtaskCount: subtaskCounts.get(task.id) || 0,
     }));
 
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
     return { data, total, page, limit };
   }
 
@@ -779,7 +815,6 @@ export class ProjectsService {
     const limit = Number(query.limit) || 10;
     const skip = (page - 1) * limit;
 
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
     const activityClient = this.prisma[
       'activity' as keyof typeof this.prisma
     ] as any;
@@ -790,10 +825,9 @@ export class ProjectsService {
     };
 
     // Get total count
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
+
     const total = await activityClient.count({ where });
 
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
     const data = await activityClient.findMany({
       where,
       select: {
@@ -812,7 +846,6 @@ export class ProjectsService {
       take: limit,
     });
 
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
     return { data, total, page, limit };
   }
   private async enrichProjectLocation(

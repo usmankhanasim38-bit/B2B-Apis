@@ -38,6 +38,7 @@ model User {
   refreshTokens      RefreshToken[]
   sessions           UserSession[]
   auditLogs          AuditLog[]
+  projectAssignments ProjectAssignment[]
 
   @@index([email])
   @@index([employeeId])
@@ -186,6 +187,7 @@ model Project {
   @@index([customerAccount])
   @@map("projects")
   activities Activity[]
+  assignments ProjectAssignment[]
 }
 
 
@@ -320,6 +322,7 @@ model employee {
   lastName     String
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+  role         String?  // "worker", "foreman", "quantity_surveyor", "project_manager"
   @@index([employeeId])
   @@map("employees")
 }
@@ -343,4 +346,25 @@ model asset {
   @@index ([custProjId])
   @@index([assetId])
   @@map("assets")
+}
+model ProjectAssignment {
+  id          String   @id @default(cuid())
+  userId      String   // FK to User
+  projectId   String   // FK to Project
+  role        String   // "foreman" | "quantity_surveyor" | "project_manager"
+  assignedAt  DateTime @default(now())
+  isActive    Boolean  @default(true)
+  
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@unique([userId, projectId])
+  @@index([userId])
+  @@index([projectId])
+  @@index([role])
+  @@index([isActive])
+  @@map("project_assignments")
 }
