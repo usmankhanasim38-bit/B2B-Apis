@@ -51,7 +51,6 @@ export class ActivityD365Mapper {
     outlineLevel: number | null;
     displaySequence: number | null;
     name: string;
-    status: string | null;
     timeType: string | null;
     unit: string | null;
     quantity: number | null;
@@ -94,7 +93,6 @@ export class ActivityD365Mapper {
       outlineLevel: row.HierarchyLevel ?? null,
       displaySequence: row.TaskSiblingNumber ?? null,
       name: (row.TaskName ?? '').toString(),
-      status: row.TaskStatus ?? null,
       timeType: row.ActivityTaskTimeType ?? null,
       unit: row.BOQUnit ?? null,
       quantity: quantity || null,

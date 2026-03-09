@@ -9,6 +9,7 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { PrismaService } from '../prisma';
 import { DynamicsService } from '../dynamics/dynamics.service';
+import { ActivityStatus } from '../common/enums';
 import {
   QUEUES,
   QUEUE_JOBS,
@@ -486,8 +487,11 @@ export class ProjectsService {
 
       return activityClient.upsert({
         where: { taskElementId: mapped.taskElementId },
-        update: mapped,
-        create: mapped,
+        update: mapped, // Don't update status - preserve internal status
+        create: {
+          ...mapped,
+          status: ActivityStatus.NOT_STARTED, // Set default status only on creation
+        },
       });
     });
 
