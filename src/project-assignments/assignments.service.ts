@@ -13,7 +13,6 @@ import {
   MyProjectsResponseDto,
 } from './dto';
 import { User } from '@prisma/client';
-
 /* eslint-disable @typescript-eslint/no-unsafe-assignment */
 /* eslint-disable @typescript-eslint/no-unsafe-member-access */
 
@@ -50,8 +49,8 @@ export class AssignmentsService {
     });
 
     if (users.length !== dto.userIds.length) {
-      const foundIds = users.map((u) => u.id);
-      const missingIds = dto.userIds.filter((id) => !foundIds.includes(id));
+      const foundIds = new Set(users.map((u) => u.id));
+      const missingIds = dto.userIds.filter((id) => !foundIds.has(id));
       throw new NotFoundException(`Users not found: ${missingIds.join(', ')}`);
     }
 
@@ -68,17 +67,15 @@ export class AssignmentsService {
       },
     });
 
-    const validRoleSlugs = validProjectRoles.map((r) => r.slug);
-    const invalidUsers = users.filter(
-      (u) => !validRoleSlugs.includes(u.role.slug),
-    );
+    const validRoleSlugs = new Set(validProjectRoles.map((r) => r.slug));
+    const invalidUsers = users.filter((u) => !validRoleSlugs.has(u.role.slug));
 
     if (invalidUsers.length > 0) {
       const invalidUserInfo = invalidUsers.map(
         (u) => `${u.email} (${u.role.slug})`,
       );
       throw new BadRequestException(
-        `Users with invalid roles cannot be assigned to projects: ${invalidUserInfo.join(', ')}. Valid roles: ${validRoleSlugs.join(', ')}`,
+        `Users with invalid roles cannot be assigned to projects: ${invalidUserInfo.join(', ')}. Valid roles: ${Array.from(validRoleSlugs).join(', ')}`,
       );
     }
 
@@ -87,25 +84,51 @@ export class AssignmentsService {
       where: {
         projectId,
         userId: { in: dto.userIds },
-        isActive: true,
       },
     });
 
-    if (existingAssignments.length > 0) {
-      const assignedUserIds = existingAssignments.map((a) => a.userId);
+    const activeAssignments = existingAssignments.filter((a) => a.isActive);
+
+    if (activeAssignments.length > 0) {
+      const activeUserIds = new Set(activeAssignments.map((a) => a.userId));
+      const assignedUserInfo = users
+        .filter((u) => activeUserIds.has(u.id))
+        .map((u) => `${u.firstName} ${u.lastName} (${u.email})`);
       throw new ConflictException(
-        `Users already assigned to this project: ${assignedUserIds.join(', ')}`,
+        `Users already assigned to this project: ${assignedUserInfo.join(', ')}`,
       );
     }
 
-    // Create assignments - use each user's role slug
+    // Create or reactivate assignments
     const assignments = await this.prisma.$transaction(
-      users.map((user) =>
-        this.prisma.projectAssignment.create({
+      users.map((user) => {
+        const previousAssignment = existingAssignments.find(
+          (a) => a.userId === user.id && !a.isActive,
+        );
+
+        if (previousAssignment) {
+          return this.prisma.projectAssignment.update({
+            where: { id: previousAssignment.id },
+            data: {
+              isActive: true,
+              role: user.role.slug,
+              assignedAt: new Date(),
+            },
+            include: {
+              user: {
+                include: {
+                  role: true,
+                },
+              },
+            },
+          });
+        }
+
+        return this.prisma.projectAssignment.create({
           data: {
             userId: user.id,
             projectId,
-            role: user.role.slug, // Use user's actual role
+            role: user.role.slug,
           },
           include: {
             user: {
@@ -114,8 +137,8 @@ export class AssignmentsService {
               },
             },
           },
-        }),
-      ),
+        });
+      }),
     );
 
     this.logger.log(
@@ -131,7 +154,7 @@ export class AssignmentsService {
   async unassignUserFromProject(
     projectId: string,
     userId: string,
-  ): Promise<void> {
+  ): Promise<{ message: string }> {
     this.logger.log(`Unassigning user ${userId} from project ${projectId}`);
 
     const assignment = await this.prisma.projectAssignment.findFirst({
@@ -140,23 +163,28 @@ export class AssignmentsService {
         userId,
         isActive: true,
       },
+      include: {
+        user: true,
+      },
     });
 
     if (!assignment) {
-      throw new NotFoundException(
-        `Assignment not found for user ${userId} in project ${projectId}`,
-      );
+      throw new NotFoundException(`Assignment not found`);
     }
 
-    // Soft delete by setting isActive to false
     await this.prisma.projectAssignment.update({
       where: { id: assignment.id },
       data: { isActive: false },
     });
 
+    const userName = `${assignment.user.firstName} ${assignment.user.lastName}`;
+    const message = `${userName} is removed from this project`;
+
     this.logger.log(
       `Successfully unassigned user ${userId} from project ${projectId}`,
     );
+
+    return { message };
   }
 
   /**

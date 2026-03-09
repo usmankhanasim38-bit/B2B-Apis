@@ -72,7 +72,7 @@ export class AssignmentsController {
   }
 
   @Delete(':projectId/delete-user/:userId')
-  @HttpCode(HttpStatus.NO_CONTENT)
+  @HttpCode(HttpStatus.OK)
   @RequirePermissions({ resource: 'projects', action: 'assign_resources' })
   @ApiOperation({
     summary: 'Unassign a user from a project',
@@ -90,7 +90,7 @@ export class AssignmentsController {
     example: 'user-123',
   })
   @ApiResponse({
-    status: HttpStatus.NO_CONTENT,
+    status: HttpStatus.OK,
     description: 'User unassigned successfully',
   })
   @ApiResponse({
@@ -100,7 +100,7 @@ export class AssignmentsController {
   async unassignUserFromProject(
     @Param('projectId') projectId: string,
     @Param('userId') userId: string,
-  ): Promise<void> {
+  ): Promise<{ message: string }> {
     return this.assignmentsService.unassignUserFromProject(projectId, userId);
   }
 
