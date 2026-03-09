@@ -2,9 +2,7 @@ export default () => ({
   environment: process.env.NODE_ENV || 'development',
   port: parseInt(process.env.PORT || '8080', 10),
   logLevel: process.env.LOG_LEVEL,
-  corsOrigins: process.env.CORS_ORIGINS?.split(',') || [
-    'http://localhost:5173',
-  ],
+  corsOrigins: true, // Allow all origins
 
   database: {
     url: process.env.DATABASE_URL,
