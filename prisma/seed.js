@@ -39,11 +39,49 @@ const pg_1 = require("pg");
 const bcrypt = __importStar(require("bcrypt"));
 const dotenv = __importStar(require("dotenv"));
 const envFile = `${process.env.NODE_ENV || 'development'}.env`;
-dotenv.config({ path: envFile });
-const connectionString = process.env.DATABASE_URL;
-const pool = new pg_1.Pool({ connectionString });
+dotenv.config({ path: envFile, override: false });
+function getConnectionString() {
+    if (process.env.DATABASE_URL)
+        return process.env.DATABASE_URL;
+    const host = process.env.DATABASE_HOST;
+    const port = process.env.DATABASE_PORT || '5432';
+    const user = process.env.DATABASE_USERNAME;
+    const password = process.env.DATABASE_PASSWORD;
+    const db = process.env.DATABASE_NAME;
+    if (host && user && password && db) {
+        return `postgresql://${encodeURIComponent(user)}:${encodeURIComponent(password)}@${host}:${port}/${db}?schema=public`;
+    }
+    throw new Error('Missing database config: set DATABASE_URL or DATABASE_HOST, DATABASE_USERNAME, DATABASE_PASSWORD, DATABASE_NAME');
+}
+const connectionString = getConnectionString();
+const host = process.env.DATABASE_HOST ?? '';
+const isLocalHost = !host ||
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host.startsWith('127.');
+const useSsl = process.env.NODE_ENV === 'staging' ||
+    process.env.NODE_ENV === 'production' ||
+    (host && !isLocalHost);
+const pool = new pg_1.Pool({
+    connectionString,
+    ssl: useSsl ? { rejectUnauthorized: false } : false,
+});
 const adapter = new adapter_pg_1.PrismaPg(pool);
 const prisma = new client_1.PrismaClient({ adapter });
+async function logConnectionInfo() {
+    const user = process.env.DATABASE_USERNAME ?? '(from URL)';
+    const db = process.env.DATABASE_NAME ?? '(from URL)';
+    console.log(`Connecting as user: ${user}, database: ${db}`);
+    try {
+        const r = await pool.query('SELECT current_user AS u, current_database() AS d');
+        const row = r.rows[0];
+        if (row)
+            console.log(`PostgreSQL current_user: ${row.u}, current_database: ${row.d}`);
+    }
+    catch (e) {
+        console.warn('Could not run connection check query:', e.message);
+    }
+}
 const SALT_ROUNDS = 12;
 async function hashPassword(password) {
     return bcrypt.hash(password, SALT_ROUNDS);
@@ -131,9 +169,45 @@ async function createPermissions() {
         },
         {
             resource: 'projects',
+            action: 'manage',
+            category: 'project_management',
+            description: 'Full project management access',
+        },
+        {
+            resource: 'projects',
             action: 'assign_resources',
             category: 'project_management',
             description: 'Assign resources to projects',
+        },
+        {
+            resource: 'approvals',
+            action: 'read',
+            category: 'approvals',
+            description: 'View approvals',
+        },
+        {
+            resource: 'approvals',
+            action: 'create',
+            category: 'approvals',
+            description: 'Create approvals',
+        },
+        {
+            resource: 'approvals',
+            action: 'update',
+            category: 'approvals',
+            description: 'Update approvals',
+        },
+        {
+            resource: 'approvals',
+            action: 'approve',
+            category: 'approvals',
+            description: 'Approve items',
+        },
+        {
+            resource: 'approvals',
+            action: 'reject',
+            category: 'approvals',
+            description: 'Reject items',
         },
         {
             resource: 'dsd',
@@ -166,6 +240,78 @@ async function createPermissions() {
             description: 'Reject DSDs',
         },
         {
+            resource: 'employees',
+            action: 'create',
+            category: 'employee_management',
+            description: 'Create employees',
+        },
+        {
+            resource: 'employees',
+            action: 'read',
+            category: 'employee_management',
+            description: 'View employees',
+        },
+        {
+            resource: 'employees',
+            action: 'update',
+            category: 'employee_management',
+            description: 'Update employees',
+        },
+        {
+            resource: 'employees',
+            action: 'delete',
+            category: 'employee_management',
+            description: 'Delete employees',
+        },
+        {
+            resource: 'assets',
+            action: 'create',
+            category: 'asset_management',
+            description: 'Create assets',
+        },
+        {
+            resource: 'assets',
+            action: 'read',
+            category: 'asset_management',
+            description: 'View assets',
+        },
+        {
+            resource: 'assets',
+            action: 'update',
+            category: 'asset_management',
+            description: 'Update assets',
+        },
+        {
+            resource: 'assets',
+            action: 'delete',
+            category: 'asset_management',
+            description: 'Delete assets',
+        },
+        {
+            resource: 'activity_progress',
+            action: 'create',
+            category: 'progress_tracking',
+            description: 'Create activity progress records',
+        },
+        {
+            resource: 'activity_progress',
+            action: 'read',
+            category: 'progress_tracking',
+            description: 'View activity progress',
+        },
+        {
+            resource: 'activity_progress',
+            action: 'update',
+            category: 'progress_tracking',
+            description: 'Update activity progress',
+        },
+        {
+            resource: 'activity_progress',
+            action: 'delete',
+            category: 'progress_tracking',
+            description: 'Delete activity progress',
+        },
+        {
             resource: 'resources',
             action: 'assign_labour',
             category: 'resource_management',
@@ -182,6 +328,12 @@ async function createPermissions() {
             action: 'view',
             category: 'resource_management',
             description: 'View resource allocations',
+        },
+        {
+            resource: 'reports',
+            action: 'read',
+            category: 'reporting',
+            description: 'View reports',
         },
         {
             resource: 'reports',
@@ -202,6 +354,24 @@ async function createPermissions() {
             description: 'Export reports',
         },
         {
+            resource: 'analytics',
+            action: 'read',
+            category: 'analytics',
+            description: 'View analytics',
+        },
+        {
+            resource: 'analytics',
+            action: 'create',
+            category: 'analytics',
+            description: 'Create analytics reports',
+        },
+        {
+            resource: 'analytics',
+            action: 'export',
+            category: 'analytics',
+            description: 'Export analytics',
+        },
+        {
             resource: 'master_data',
             action: 'sync',
             category: 'master_data',
@@ -219,6 +389,12 @@ async function createPermissions() {
             category: 'settings',
             description: 'Manage system settings',
         },
+        {
+            resource: 'settings',
+            action: 'read',
+            category: 'settings',
+            description: 'View settings',
+        },
     ];
     const createdPermissions = await Promise.all(permissions.map((permission) => prisma.permission.upsert({
         where: {
@@ -230,14 +406,19 @@ async function createPermissions() {
         update: permission,
         create: permission,
     })));
-    console.log(`✓ Created ${createdPermissions.length} permissions`);
+    console.log(`\u2713 Created ${createdPermissions.length} permissions`);
     return createdPermissions;
 }
 async function createRoles(permissions) {
     console.log('Creating roles...');
     const superAdminRole = await prisma.role.upsert({
         where: { slug: 'super_admin' },
-        update: {},
+        update: {
+            name: 'Super Admin',
+            description: 'Full system access',
+            isSystem: true,
+            isActive: true,
+        },
         create: {
             name: 'Super Admin',
             slug: 'super_admin',
@@ -256,7 +437,12 @@ async function createRoles(permissions) {
     };
     const executiveRole = await prisma.role.upsert({
         where: { slug: 'executive' },
-        update: {},
+        update: {
+            name: 'Executive',
+            description: 'Executive level access',
+            isSystem: false,
+            isActive: true,
+        },
         create: {
             name: 'Executive',
             slug: 'executive',
@@ -267,9 +453,13 @@ async function createRoles(permissions) {
     await prisma.rolePermission.createMany({
         data: getPermissionIds([
             'projects.read',
+            'approvals.read',
             'dsd.read',
+            'reports.read',
             'reports.view_all',
             'reports.export',
+            'analytics.read',
+            'analytics.export',
         ]).map((permissionId) => ({
             roleId: executiveRole.id,
             permissionId,
@@ -278,7 +468,12 @@ async function createRoles(permissions) {
     });
     const projectManagerRole = await prisma.role.upsert({
         where: { slug: 'project_manager' },
-        update: {},
+        update: {
+            name: 'Project Manager',
+            description: 'Manages projects and approves DSDs',
+            isSystem: false,
+            isActive: true,
+        },
         create: {
             name: 'Project Manager',
             slug: 'project_manager',
@@ -291,15 +486,24 @@ async function createRoles(permissions) {
             'projects.create',
             'projects.read',
             'projects.update',
+            'projects.manage',
             'projects.assign_resources',
+            'approvals.read',
+            'approvals.approve',
+            'approvals.reject',
             'dsd.read',
             'dsd.approve',
             'dsd.reject',
+            'employees.read',
+            'assets.read',
+            'activity_progress.read',
             'resources.view',
             'resources.assign_labour',
             'resources.assign_plant',
+            'reports.read',
             'reports.view_all',
             'reports.export',
+            'analytics.read',
         ]).map((permissionId) => ({
             roleId: projectManagerRole.id,
             permissionId,
@@ -308,7 +512,12 @@ async function createRoles(permissions) {
     });
     const quantitySurveyorRole = await prisma.role.upsert({
         where: { slug: 'quantity_surveyor' },
-        update: {},
+        update: {
+            name: 'Quantity Surveyor',
+            description: 'Manages BOQs and quantities',
+            isSystem: false,
+            isActive: true,
+        },
         create: {
             name: 'Quantity Surveyor',
             slug: 'quantity_surveyor',
@@ -320,9 +529,15 @@ async function createRoles(permissions) {
         data: getPermissionIds([
             'projects.read',
             'projects.update',
+            'approvals.read',
             'dsd.read',
+            'activity_progress.create',
+            'activity_progress.read',
+            'activity_progress.update',
+            'reports.read',
             'reports.view_all',
             'reports.export',
+            'analytics.read',
         ]).map((permissionId) => ({
             roleId: quantitySurveyorRole.id,
             permissionId,
@@ -331,7 +546,12 @@ async function createRoles(permissions) {
     });
     const siteEngineerRole = await prisma.role.upsert({
         where: { slug: 'site_engineer' },
-        update: {},
+        update: {
+            name: 'Site Engineer',
+            description: 'Technical oversight on site',
+            isSystem: false,
+            isActive: true,
+        },
         create: {
             name: 'Site Engineer',
             slug: 'site_engineer',
@@ -342,10 +562,14 @@ async function createRoles(permissions) {
     await prisma.rolePermission.createMany({
         data: getPermissionIds([
             'projects.read',
+            'approvals.read',
+            'approvals.create',
             'dsd.create',
             'dsd.read',
             'dsd.update',
+            'activity_progress.read',
             'resources.view',
+            'reports.read',
             'reports.view_own',
         ]).map((permissionId) => ({
             roleId: siteEngineerRole.id,
@@ -355,7 +579,12 @@ async function createRoles(permissions) {
     });
     const foremanRole = await prisma.role.upsert({
         where: { slug: 'foreman' },
-        update: {},
+        update: {
+            name: 'Foreman',
+            description: 'Creates and manages DSDs',
+            isSystem: false,
+            isActive: true,
+        },
         create: {
             name: 'Foreman',
             slug: 'foreman',
@@ -366,11 +595,14 @@ async function createRoles(permissions) {
     await prisma.rolePermission.createMany({
         data: getPermissionIds([
             'projects.read',
+            'approvals.read',
+            'approvals.create',
             'dsd.create',
             'dsd.read',
             'dsd.update',
             'resources.assign_labour',
             'resources.view',
+            'reports.read',
             'reports.view_own',
         ]).map((permissionId) => ({
             roleId: foremanRole.id,
@@ -380,7 +612,12 @@ async function createRoles(permissions) {
     });
     const timekeeperRole = await prisma.role.upsert({
         where: { slug: 'timekeeper' },
-        update: {},
+        update: {
+            name: 'Timekeeper',
+            description: 'Tracks time and attendance',
+            isSystem: false,
+            isActive: true,
+        },
         create: {
             name: 'Timekeeper',
             slug: 'timekeeper',
@@ -391,7 +628,9 @@ async function createRoles(permissions) {
     await prisma.rolePermission.createMany({
         data: getPermissionIds([
             'projects.read',
+            'employees.read',
             'resources.view',
+            'reports.read',
             'reports.view_own',
         ]).map((permissionId) => ({
             roleId: timekeeperRole.id,
@@ -399,7 +638,7 @@ async function createRoles(permissions) {
         })),
         skipDuplicates: true,
     });
-    console.log('✓ Created 7 roles with permissions');
+    console.log('\u2713 Created 7 roles with permissions');
     return {
         superAdminRole,
         executiveRole,
@@ -427,7 +666,7 @@ async function createSuperAdmin(role) {
             mustChangePassword: true,
         },
     });
-    console.log('✓ Created Super Admin (email: admin@tanseeq.com, password: Tanseeq@2024)');
+    console.log('\u2713 Created Super Admin (email: admin@tanseeq.com, password: Tanseeq@2024)');
 }
 async function createMockEmployees(roles) {
     console.log('Creating 20 mock employees...');
@@ -588,7 +827,7 @@ async function createMockEmployees(roles) {
             mustChangePassword: true,
         },
     })));
-    console.log(`✓ Created ${createdEmployees.length} mock employees`);
+    console.log(`\u2713 Created ${createdEmployees.length} mock employees`);
     console.log('  - 1 Executive');
     console.log('  - 3 Project Managers');
     console.log('  - 3 Quantity Surveyors');
@@ -598,26 +837,76 @@ async function createMockEmployees(roles) {
     console.log('  - Default password for all: Tanseeq@2024');
     return createdEmployees;
 }
+async function createEmployeesTable() {
+    console.log('Creating employees table records...');
+    const mockEmployees = [
+        {
+            employeeId: 'D365-EMP001',
+            firstName: 'Ahmed',
+            lastName: 'Al-Farsi',
+        },
+        {
+            employeeId: 'D365-EMP002',
+            firstName: 'Sara',
+            lastName: 'Al-Hinai',
+        },
+        {
+            employeeId: 'D365-EMP003',
+            firstName: 'Khalid',
+            lastName: 'Al-Maamari',
+        },
+        {
+            employeeId: 'D365-EMP004',
+            firstName: 'Fatima',
+            lastName: 'Al-Suleimani',
+        },
+        {
+            employeeId: 'D365-EMP005',
+            firstName: 'Mohammed',
+            lastName: 'Al-Busaidi',
+        },
+    ];
+    const createdEmployees = await Promise.all(mockEmployees.map((employee) => prisma.employee.upsert({
+        where: { employeeId: employee.employeeId },
+        update: {},
+        create: {
+            employeeId: employee.employeeId,
+            firstName: employee.firstName,
+            lastName: employee.lastName,
+        },
+    })));
+    console.log(`\u2713 Created ${createdEmployees.length} employees in employees table`);
+    return createdEmployees;
+}
 async function main() {
-    console.log('🌱 Starting database seed...\n');
+    console.log('\uD83C\uDF31 Starting database seed...\n');
+    await logConnectionInfo();
     try {
         const permissions = await createPermissions();
         const roles = await createRoles(permissions);
         await createSuperAdmin(roles.superAdminRole);
         const employees = await createMockEmployees(roles);
-        console.log('\n✅ Database seeded successfully!');
-        console.log('\n📋 Summary:');
+        const employeesTable = await createEmployeesTable();
+        console.log('\n\u2705 Database seeded successfully!');
+        console.log('\n\uD83D\uDCCB Summary:');
         console.log(`   - ${permissions.length} permissions created`);
         console.log('   - 7 roles created');
         console.log('   - 1 super admin created');
         console.log(`   - ${employees.length} mock employees created`);
-        console.log('\n🔑 Login credentials:');
+        console.log(`   - ${employeesTable.length} employees table records created`);
+        console.log('\n\uD83D\uDD11 Login credentials:');
         console.log('   Email: admin@tanseeq.com');
         console.log('   Password: Tanseeq@2024');
-        console.log('\n⚠️  All users must change their password on first login\n');
+        console.log('\n\u26A0\uFE0F  All users must change their password on first login\n');
     }
     catch (error) {
-        console.error('❌ Error seeding database:', error);
+        console.error('\u274C Error seeding database:', error);
+        if (error &&
+            typeof error === 'object' &&
+            'code' in error &&
+            error.code === 'P1010') {
+            console.error('\n\uD83D\uDCA1 P1010 = DatabaseAccessDenied. Ensure the ECS task secret (tanseeq-rds-master-password-uat) uses the RDS *master* user (e.g. tanseeq_admin) with full rights on DB "tanseeq". If using a restricted user, grant: GRANT ALL ON ALL TABLES IN SCHEMA public TO <user>; GRANT USAGE, CREATE ON SCHEMA public TO <user>;');
+        }
         throw error;
     }
 }
@@ -630,4 +919,3 @@ main()
     await prisma.$disconnect();
     process.exit(1);
 });
-//# sourceMappingURL=seed.js.map
