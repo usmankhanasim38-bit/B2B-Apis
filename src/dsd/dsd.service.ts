@@ -14,7 +14,7 @@ import {
   DsdResponseDto,
   DsdByProjectFilterDto,
 } from './dto';
-import { DsdStatus } from '../common/enums';
+import { ActivityStatus, DsdStatus } from '../common/enums';
 
 @Injectable()
 export class DsdService {
@@ -188,6 +188,12 @@ export class DsdService {
       },
     });
 
+    // Update activity status to IN_PROGRESS
+    await this.prisma.activity.update({
+      where: { id: createDsdDto.activityId },
+      data: { status: ActivityStatus.IN_PROGRESS },
+    });
+
     // Create employees if provided
     if (createDsdDto.employees && createDsdDto.employees.length > 0) {
       await this.prisma.dsdEmployeeTimesheet.createMany({
@@ -331,6 +337,17 @@ export class DsdService {
       throw new NotFoundException(`DSD with ID ${id} not found`);
     }
 
+    // Get the activity to compare quantities
+    const activity = await this.prisma.activity.findUnique({
+      where: { id: existingDsd.activityId },
+    });
+
+    if (!activity) {
+      throw new NotFoundException(
+        `Activity with ID ${existingDsd.activityId} not found`,
+      );
+    }
+
     const endTime = new Date();
 
     // Update DSD and mark as completed
@@ -343,6 +360,21 @@ export class DsdService {
         dsdStatus: DsdStatus.COMPLETED,
         submittedAt: new Date(),
       },
+    });
+
+    // Update activity status based on quantity comparison
+    // If completed quantity equals activity quantity, mark as COMPLETED
+    // Otherwise, keep as IN_PROGRESS
+    const activityQuantity = activity.quantity || 0;
+    const completedQuantity = completeDsdDto.completedQuantity || 0;
+    const newActivityStatus =
+      completedQuantity === activityQuantity
+        ? ActivityStatus.COMPLETED
+        : ActivityStatus.IN_PROGRESS;
+
+    await this.prisma.activity.update({
+      where: { id: existingDsd.activityId },
+      data: { status: newActivityStatus },
     });
 
     // Update employee hours if provided
