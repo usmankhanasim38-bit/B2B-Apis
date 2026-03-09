@@ -224,7 +224,22 @@ export class DsdService {
       where: { dsdId: dsd.id },
     });
 
-    return this.mapToDsdResponseDto(dsd, employees, assets);
+    // Fetch activity information
+    const activityInfo = await this.prisma.activity.findUnique({
+      where: { id: dsd.activityId },
+      select: {
+        name: true,
+        projectId: true,
+      },
+    });
+
+    return this.mapToDsdResponseDto(
+      dsd,
+      employees,
+      assets,
+      activityInfo?.name,
+      activityInfo?.projectId,
+    );
   }
 
   /**
@@ -273,6 +288,22 @@ export class DsdService {
       take: limit,
     });
 
+    // Fetch all activities for the DSDs to get activity name, number, and projectId
+    const activityIds = [...new Set(dsds.map((dsd) => dsd.activityId))];
+    const activities = await this.prisma.activity.findMany({
+      where: {
+        id: { in: activityIds },
+      },
+      select: {
+        id: true,
+        name: true,
+        projectId: true,
+      },
+    });
+
+    // Create a map for quick lookup
+    const activityMap = new Map(activities.map((a) => [a.id, a]));
+
     // Manually fetch employees and assets for each DSD
     const results = await Promise.all(
       dsds.map(async (dsd) => {
@@ -282,7 +313,14 @@ export class DsdService {
         const assets = await this.prisma.dsdAssetsTimesheet.findMany({
           where: { dsdId: dsd.id },
         });
-        return this.mapToDsdResponseDto(dsd, employees, assets);
+        const activity = activityMap.get(dsd.activityId);
+        return this.mapToDsdResponseDto(
+          dsd,
+          employees,
+          assets,
+          activity?.name,
+          activity?.projectId,
+        );
       }),
     );
 
@@ -313,7 +351,22 @@ export class DsdService {
       where: { dsdId: id },
     });
 
-    return this.mapToDsdResponseDto(dsd, employees, assets);
+    // Fetch activity information
+    const activityInfo = await this.prisma.activity.findUnique({
+      where: { id: dsd.activityId },
+      select: {
+        name: true,
+        projectId: true,
+      },
+    });
+
+    return this.mapToDsdResponseDto(
+      dsd,
+      employees,
+      assets,
+      activityInfo?.name,
+      activityInfo?.projectId,
+    );
   }
 
   /**
@@ -423,8 +476,23 @@ export class DsdService {
       where: { dsdId: id },
     });
 
+    // Fetch activity information
+    const activityInfo = await this.prisma.activity.findUnique({
+      where: { id: finalDsd!.activityId },
+      select: {
+        name: true,
+        projectId: true,
+      },
+    });
+
     this.logger.log(`DSD completed successfully with ID: ${id}`);
-    return this.mapToDsdResponseDto(finalDsd!, employees, assets);
+    return this.mapToDsdResponseDto(
+      finalDsd!,
+      employees,
+      assets,
+      activityInfo?.name,
+      activityInfo?.projectId,
+    );
   }
 
   /**
@@ -475,8 +543,23 @@ export class DsdService {
       where: { dsdId: id },
     });
 
+    // Fetch activity information
+    const activityInfo = await this.prisma.activity.findUnique({
+      where: { id: updatedDsd.activityId },
+      select: {
+        name: true,
+        projectId: true,
+      },
+    });
+
     this.logger.log(`DSD approved successfully with ID: ${id}`);
-    return this.mapToDsdResponseDto(updatedDsd, employees, assets);
+    return this.mapToDsdResponseDto(
+      updatedDsd,
+      employees,
+      assets,
+      activityInfo?.name,
+      activityInfo?.projectId,
+    );
   }
 
   /**
@@ -597,7 +680,15 @@ export class DsdService {
         where: { dsdId: dsd.id },
       });
 
-      projectData.dsds.push(this.mapToDsdResponseDto(dsd, employees, assets));
+      projectData.dsds.push(
+        this.mapToDsdResponseDto(
+          dsd,
+          employees,
+          assets,
+          activity.name,
+          activity.projectId,
+        ),
+      );
     }
 
     // Convert to array and apply pagination
@@ -723,7 +814,15 @@ export class DsdService {
         where: { dsdId: dsd.id },
       });
 
-      activityData.dsds.push(this.mapToDsdResponseDto(dsd, employees, assets));
+      activityData.dsds.push(
+        this.mapToDsdResponseDto(
+          dsd,
+          employees,
+          assets,
+          activity.name,
+          activity.projectId,
+        ),
+      );
     }
 
     return Array.from(activityDsdMap.values());
@@ -734,12 +833,16 @@ export class DsdService {
    * @param dsd - Prisma DSD object
    * @param employees - Array of employee timesheet records
    * @param assets - Array of asset timesheet records
+   * @param activityName - Optional activity name
+   * @param projectId - Optional project ID
    * @returns DsdResponseDto
    */
   private mapToDsdResponseDto(
     dsd: Prisma.dsdGetPayload<Record<string, never>>,
     employees: Prisma.dsdEmployeeTimesheetGetPayload<Record<string, never>>[],
     assets: Prisma.dsdAssetsTimesheetGetPayload<Record<string, never>>[],
+    activityName?: string | null,
+    projectId?: string | null,
   ): DsdResponseDto {
     return {
       id: dsd.id,
@@ -755,6 +858,8 @@ export class DsdService {
       photobeforeUrl: dsd.photobeforeUrl,
       photoafterUrl: dsd.photoafterUrl,
       activityId: dsd.activityId,
+      activityName: activityName,
+      projectId: projectId,
       employees: employees || [],
       assets: assets || [],
       createdAt: dsd.createdAt,
