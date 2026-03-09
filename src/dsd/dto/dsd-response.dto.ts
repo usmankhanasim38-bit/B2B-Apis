@@ -84,6 +84,12 @@ export class DsdResponseDto {
   @ApiProperty({ example: 'cmlxw5vx00000r685u6iiimkc' })
   activityId: string;
 
+  @ApiProperty({ example: 'Install electrical wiring', required: false })
+  activityName?: string | null;
+
+  @ApiProperty({ example: 'cmlxw5vx00000r685u6iiimkc', required: false })
+  projectId?: string | null;
+
   @ApiProperty({ type: [DsdEmployeeResponseDto] })
   employees: DsdEmployeeResponseDto[];
 
