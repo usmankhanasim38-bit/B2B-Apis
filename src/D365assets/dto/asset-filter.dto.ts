@@ -7,8 +7,7 @@ import { PaginationQueryDto } from '../../common/dto';
  */
 export class AssetFilterDto extends PaginationQueryDto {
   @ApiProperty({
-    description:
-      'Search assets by asset ID, project ID, or lease number (partial match)',
+    description: 'Search assets by asset ID, project ID ',
     required: false,
     example: 'PIE20221006',
   })

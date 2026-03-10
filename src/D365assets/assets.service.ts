@@ -99,28 +99,76 @@ export class AssetsService {
 
   /**
    * Get assets by project ID (custProjId)
+   * Excludes assets already assigned to active/incomplete DSDs
    * @param projectId - Project ID (custProjId)
    * @param page - Page number
    * @param limit - Items per page
-   * @returns Paginated list of assets for the project
+   * @returns Paginated list of available assets for the project
    */
   async getAssetsByProjectId(
     projectId: string,
     page: number = 1,
     limit: number = 10,
   ): Promise<{ data: AssetResponseDto[]; total: number }> {
-    this.logger.log(`Fetching assets for project: ${projectId}`);
+    this.logger.log(`Fetching available assets for project: ${projectId}`);
 
     const skip = (page - 1) * limit;
 
-    // Get total count for this project
-    const total = await this.prisma.asset.count({
-      where: { custProjId: projectId },
+    // First, get all active/incomplete DSDs (IN_PROGRESS or PENDING_APPROVAL)
+    const activeDsds = await this.prisma.dsd.findMany({
+      where: {
+        dsdStatus: {
+          in: ['IN_PROGRESS', 'PENDING_APPROVAL'],
+        },
+      },
+      select: {
+        id: true,
+      },
     });
 
-    // Get paginated data for this project
+    const activeDsdIds = activeDsds.map((dsd) => dsd.id);
+
+    this.logger.log(`Found ${activeDsdIds.length} active DSDs`);
+
+    // Get assets that are assigned to these active DSDs
+    const assignedAssets = await this.prisma.dsdAssetsTimesheet.findMany({
+      where: {
+        dsdId: {
+          in: activeDsdIds,
+        },
+      },
+      select: {
+        assetId: true,
+      },
+    });
+
+    // Extract asset IDs that are currently assigned to active DSDs
+    const assignedAssetIds = assignedAssets
+      .map((da) => da.assetId)
+      .filter((id): id is string => id !== null);
+
+    this.logger.log(
+      `Found ${assignedAssetIds.length} assets assigned to active DSDs`,
+    );
+
+    // Build where clause to exclude assigned assets
+    const where: Prisma.assetWhereInput = {
+      custProjId: projectId,
+    };
+
+    // Only add the notIn clause if there are assigned assets
+    if (assignedAssetIds.length > 0) {
+      where.id = {
+        notIn: assignedAssetIds,
+      };
+    }
+
+    // Get total count for available assets
+    const total = await this.prisma.asset.count({ where });
+
+    // Get paginated data for available assets
     const assets = await this.prisma.asset.findMany({
-      where: { custProjId: projectId },
+      where,
       orderBy: { createdAt: 'desc' },
       skip,
       take: limit,
@@ -128,7 +176,9 @@ export class AssetsService {
 
     const data = assets.map((asset) => this.mapToAssetResponseDto(asset));
 
-    this.logger.log(`Found ${total} assets for project ${projectId}`);
+    this.logger.log(
+      `Found ${total} available assets for project ${projectId} (excluding ${assignedAssetIds.length} assigned to active DSDs)`,
+    );
 
     return { data, total };
   }

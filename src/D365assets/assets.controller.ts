@@ -47,8 +47,9 @@ export class AssetsController {
   @Get('project/:projectId')
   @Public()
   @ApiOperation({
-    summary: 'Get assets by project ID',
-    description: 'Retrieves all assets associated with a specific project.',
+    summary: 'Get available assets by project ID',
+    description:
+      'Retrieves all assets associated with a specific project, excluding assets already assigned to active/incomplete DSDs (IN_PROGRESS or PENDING_APPROVAL status).',
   })
   @ApiParam({
     name: 'projectId',
@@ -57,7 +58,7 @@ export class AssetsController {
   })
   @ApiResponse({
     status: HttpStatus.OK,
-    description: 'Assets retrieved successfully',
+    description: 'Available assets retrieved successfully',
     type: [AssetResponseDto],
   })
   async getAssetsByProjectId(
@@ -76,8 +77,8 @@ export class AssetsController {
     return new PaginatedResponseDto(
       HttpStatus.OK,
       data.length > 0
-        ? `Found ${total} asset(s) for project ${projectId}`
-        : `No assets found for project ${projectId}`,
+        ? `Found ${total} available asset(s) for project ${projectId}`
+        : `No available assets found for project ${projectId}`,
       data,
       page,
       limit,
