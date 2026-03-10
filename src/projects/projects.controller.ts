@@ -141,6 +141,35 @@ export class ProjectsController {
     );
   }
 
+  // @Get('my-projects')
+  // @RequirePermissions({ resource: 'projects', action: 'read' })
+  // @ApiOperation({
+  //   summary: 'Get my assigned projects',
+  //   description:
+  //     'Retrieve only projects assigned to the current user with pagination. Works for all roles.',
+  // })
+  // @ApiOkResponse({
+  //   description: 'List of assigned projects with pagination',
+  //   type: PaginatedResponseDto,
+  // })
+  // async getMyProjects(
+  //   @Query() query: ProjectQueryDto,
+  //   @CurrentUser() currentUser: User,
+  // ): Promise<PaginatedResponseDto<ProjectResponseDto>> {
+  //   const { data, total, page, limit } =
+  //     await this.projectsService.getMyProjects(query, currentUser);
+  //   return new PaginatedResponseDto(
+  //     HttpStatus.OK,
+  //     data.length > 0
+  //       ? 'Assigned projects retrieved successfully'
+  //       : 'No assigned projects found',
+  //     data,
+  //     page,
+  //     limit,
+  //     total,
+  //   );
+  // }
+
   @Get(':id')
   @RequirePermissions({ resource: 'projects', action: 'read' })
   @ApiOperation({

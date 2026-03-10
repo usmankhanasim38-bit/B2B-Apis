@@ -14,4 +14,14 @@ export class ProjectQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsString()
   location?: string;
+
+  @ApiProperty({
+    description:
+      'Search projects by internal ID, D365 project ID, or project name (partial match)',
+    required: false,
+    example: 'CP000012',
+  })
+  @IsOptional()
+  @IsString()
+  search?: string;
 }

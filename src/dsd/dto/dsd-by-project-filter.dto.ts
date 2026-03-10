@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsOptional, IsString } from 'class-validator';
+import { IsOptional, IsString, IsEnum } from 'class-validator';
 import { PaginationQueryDto } from '../../common/dto';
+import { DsdStatus } from '../../common/enums';
 
 /**
  * DTO for filtering and paginating DSDs grouped by project
@@ -23,4 +24,14 @@ export class DsdByProjectFilterDto extends PaginationQueryDto {
   @IsOptional()
   @IsString()
   search?: string;
+
+  @ApiProperty({
+    description: 'Filter by DSD status',
+    enum: DsdStatus,
+    required: false,
+    example: DsdStatus.IN_PROGRESS,
+  })
+  @IsOptional()
+  @IsEnum(DsdStatus)
+  dsdStatus?: DsdStatus;
 }

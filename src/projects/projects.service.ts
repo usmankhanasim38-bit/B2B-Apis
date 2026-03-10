@@ -290,14 +290,39 @@ export class ProjectsService {
     const limit = Number(query.limit) || 10;
     const skip = (page - 1) * limit;
 
-    const where: any = query.location
-      ? {
-          location: {
-            contains: query.location,
+    const where: any = {};
+
+    // Filter by location
+    if (query.location) {
+      where.location = {
+        contains: query.location,
+        mode: 'insensitive' as const,
+      };
+    }
+
+    // Search by id, d365ProjectId, or projectName (partial match)
+    if (query.search) {
+      where.OR = [
+        {
+          id: {
+            contains: query.search,
             mode: 'insensitive' as const,
           },
-        }
-      : {};
+        },
+        {
+          d365ProjectId: {
+            contains: query.search,
+            mode: 'insensitive' as const,
+          },
+        },
+        {
+          projectName: {
+            contains: query.search,
+            mode: 'insensitive' as const,
+          },
+        },
+      ];
+    }
 
     // Filter by user role: if user is foreman, QS, or PM, only show their assigned projects
     if (currentUser) {
@@ -330,6 +355,98 @@ export class ProjectsService {
         };
       }
       // If user is super_admin or other role, they see all projects (no additional filter)
+    }
+
+    const [projects, total] = await Promise.all([
+      this.prisma.project.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+      }),
+      this.prisma.project.count({ where }),
+    ]);
+
+    return {
+      data: projects as ProjectResponseDto[],
+      total,
+      page,
+      limit,
+    };
+  }
+
+  async getMyProjects(
+    query: ProjectQueryDto,
+    currentUser: { id: string; role?: { slug: string }; roleSlug?: string },
+  ): Promise<{
+    data: ProjectResponseDto[];
+    total: number;
+    page: number;
+    limit: number;
+  }> {
+    const page = Number(query.page) || 1;
+    const limit = Number(query.limit) || 10;
+    const skip = (page - 1) * limit;
+
+    // Get user's project IDs from assignments
+    const userAssignments = await this.prisma.projectAssignment.findMany({
+      where: {
+        userId: currentUser.id,
+        isActive: true,
+      },
+      select: {
+        projectId: true,
+      },
+    });
+
+    const assignedProjectIds = userAssignments.map((a) => a.projectId);
+
+    // If user has no assignments, return empty result
+    if (assignedProjectIds.length === 0) {
+      return {
+        data: [],
+        total: 0,
+        page,
+        limit,
+      };
+    }
+
+    const where: any = {
+      id: {
+        in: assignedProjectIds,
+      },
+    };
+
+    // Filter by location
+    if (query.location) {
+      where.location = {
+        contains: query.location,
+        mode: 'insensitive' as const,
+      };
+    }
+
+    // Search by id, d365ProjectId, or projectName (partial match)
+    if (query.search) {
+      where.OR = [
+        {
+          id: {
+            contains: query.search,
+            mode: 'insensitive' as const,
+          },
+        },
+        {
+          d365ProjectId: {
+            contains: query.search,
+            mode: 'insensitive' as const,
+          },
+        },
+        {
+          projectName: {
+            contains: query.search,
+            mode: 'insensitive' as const,
+          },
+        },
+      ];
     }
 
     const [projects, total] = await Promise.all([
