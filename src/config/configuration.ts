@@ -1,8 +1,23 @@
+/**
+ * Parse CORS_ORIGINS env var (comma-separated) into an array.
+ * No trailing slashes — browser sends Origin without trailing slash.
+ * If unset or empty, returns true to allow all origins (e.g. local dev).
+ */
+function getCorsOrigins(): string[] | true {
+  const raw = process.env.CORS_ORIGINS?.trim();
+  if (!raw) return true;
+  const origins = raw
+    .split(',')
+    .map((o) => o.trim().replace(/\/+$/, '')) // trim and strip trailing slashes
+    .filter(Boolean);
+  return origins.length > 0 ? origins : true;
+}
+
 export default () => ({
   environment: process.env.NODE_ENV || 'development',
   port: parseInt(process.env.PORT || '8080', 10),
   logLevel: process.env.LOG_LEVEL,
-  corsOrigins: true, // Allow all origins
+  corsOrigins: getCorsOrigins(),
 
   database: {
     url: process.env.DATABASE_URL,

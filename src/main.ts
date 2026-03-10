@@ -13,9 +13,9 @@ async function bootstrap() {
 
   const configService = app.get(ConfigService);
 
-  // Enable CORS for frontend
+  // Enable CORS for frontend (origin: string[] from CORS_ORIGINS, or true = allow all)
   app.enableCors({
-    origin: configService.get<string[]>('corsOrigins'),
+    origin: configService.get<string[] | boolean>('corsOrigins'),
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'Accept'],
