@@ -32,6 +32,7 @@ import {
 import { RequirePermissions } from '../auth/decorators';
 import { PaginatedResponseDto, ApiResponseDto } from '../common/dto';
 import { PermissionsGuard } from 'src/auth/guards/permissions.guard';
+import { UserWithPermissions } from '../casl/casl-ability.factory';
 
 @ApiTags('Daily Site Diary (DSD)')
 @Controller('dsd')
@@ -63,9 +64,9 @@ export class DsdController {
   })
   async create(
     @Body() createDsdDto: CreateDsdDto,
-    @Request() req: { user?: { userId?: string } },
+    @Request() req: { user?: UserWithPermissions },
   ): Promise<DsdResponseDto> {
-    const userId = req.user?.userId;
+    const userId = req.user?.id;
     if (!userId) {
       throw new UnauthorizedException('User ID not found in request');
     }
@@ -246,9 +247,9 @@ export class DsdController {
   async approveDsd(
     @Param('id') id: string,
     @Body() approveDsdDto: ApproveDsdDto,
-    @Request() req: { user?: { userId?: string } },
+    @Request() req: { user?: UserWithPermissions },
   ): Promise<DsdResponseDto> {
-    const userId = req.user?.userId;
+    const userId = req.user?.id;
     if (!userId) {
       throw new UnauthorizedException('User ID not found in request');
     }

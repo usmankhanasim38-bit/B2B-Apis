@@ -897,6 +897,33 @@ export class DsdService {
     projectId?: string | null,
     d365ProjectId?: string | null,
   ): Promise<DsdResponseDto> {
+    // Fetch submitter details
+    let submittedByName: string | null = null;
+    let submittedByEmployeeId: string | null = null;
+    if (dsd.submittedById) {
+      const submitter = await this.prisma.user.findUnique({
+        where: { id: dsd.submittedById },
+        select: { firstName: true, lastName: true, employeeId: true },
+      });
+      if (submitter) {
+        submittedByName = `${submitter.firstName} ${submitter.lastName}`;
+        submittedByEmployeeId = submitter.employeeId;
+      }
+    }
+
+    // Fetch approver details
+    let approvedByName: string | null = null;
+    let approvedByEmployeeId: string | null = null;
+    if (dsd.approvedById) {
+      const approver = await this.prisma.user.findUnique({
+        where: { id: dsd.approvedById },
+        select: { firstName: true, lastName: true, employeeId: true },
+      });
+      if (approver) {
+        approvedByName = `${approver.firstName} ${approver.lastName}`;
+        approvedByEmployeeId = approver.employeeId;
+      }
+    }
     // Fetch employee details to get names and employeeId (external ID)
     const employeeSystemIds = employees.map((e) => e.employeeId);
     const employeeDetails = await this.prisma.employee.findMany({
@@ -938,8 +965,12 @@ export class DsdService {
       completedQuantity: dsd.completedQuantity,
       dsdStatus: dsd.dsdStatus || DsdStatus.IN_PROGRESS,
       submittedById: dsd.submittedById,
+      submittedByName: submittedByName,
+      submittedByEmployeeId: submittedByEmployeeId,
       submittedAt: dsd.submittedAt,
       approvedById: dsd.approvedById,
+      approvedByName: approvedByName,
+      approvedByEmployeeId: approvedByEmployeeId,
       approvedAt: dsd.approvedAt,
       approverNotes: dsd.approverNotes,
       photobeforeUrl: dsd.photobeforeUrl,
