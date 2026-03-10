@@ -96,6 +96,9 @@ export class DsdResponseDto {
   @ApiProperty({ example: 'cmlxw5vx00000r685u6iiimkc', required: false })
   projectId?: string | null;
 
+  @ApiProperty({ example: 'PIE20221006', required: false })
+  d365ProjectId?: string | null;
+
   @ApiProperty({ type: [DsdEmployeeResponseDto] })
   employees: DsdEmployeeResponseDto[];
 

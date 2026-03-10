@@ -47,24 +47,54 @@ export class EmployeesService {
   }
 
   /**
-   * Get all employees with pagination
+   * Get all employees with pagination and search
    * @param page - Page number
    * @param limit - Items per page
+   * @param search - Optional search term for employee ID, first name, or last name
    * @returns Paginated list of employees with total count
    */
   async getAllEmployees(
     page: number = 1,
     limit: number = 10,
+    search?: string,
   ): Promise<{ data: EmployeeResponseDto[]; total: number }> {
     this.logger.log('Fetching all employees');
 
     const skip = (page - 1) * limit;
 
-    // Get total count
-    const total = await this.prisma.employee.count();
+    // Build where clause for search
+    const where: Prisma.employeeWhereInput = {};
 
-    // Get paginated data
+    // Search by employeeId, firstName, or lastName (partial match)
+    if (search) {
+      where.OR = [
+        {
+          employeeId: {
+            contains: search,
+            mode: 'insensitive' as const,
+          },
+        },
+        {
+          firstName: {
+            contains: search,
+            mode: 'insensitive' as const,
+          },
+        },
+        {
+          lastName: {
+            contains: search,
+            mode: 'insensitive' as const,
+          },
+        },
+      ];
+    }
+
+    // Get total count with filters
+    const total = await this.prisma.employee.count({ where });
+
+    // Get paginated data with filters
     const employees = await this.prisma.employee.findMany({
+      where,
       orderBy: { createdAt: 'desc' },
       skip,
       take: limit,

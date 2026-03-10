@@ -10,6 +10,7 @@ import {
   HttpStatus,
   Request,
   UseGuards,
+  UnauthorizedException,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -64,8 +65,10 @@ export class DsdController {
     @Body() createDsdDto: CreateDsdDto,
     @Request() req: { user?: { userId?: string } },
   ): Promise<DsdResponseDto> {
-    // For now, we'll use a default user ID. In production, get from JWT token
-    const userId = (req.user?.userId as string) || 'default-user-id';
+    const userId = req.user?.userId;
+    if (!userId) {
+      throw new UnauthorizedException('User ID not found in request');
+    }
     return this.dsdService.create(createDsdDto, userId);
   }
 
@@ -245,8 +248,10 @@ export class DsdController {
     @Body() approveDsdDto: ApproveDsdDto,
     @Request() req: { user?: { userId?: string } },
   ): Promise<DsdResponseDto> {
-    // For now, we'll use a default user ID. In production, get from JWT token
-    const userId = (req.user?.userId as string) || 'default-project-manager-id';
+    const userId = req.user?.userId;
+    if (!userId) {
+      throw new UnauthorizedException('User ID not found in request');
+    }
     return this.dsdService.approveDsd(id, approveDsdDto, userId);
   }
 }
