@@ -853,25 +853,39 @@ export class DsdService {
     activityName?: string | null,
     projectId?: string | null,
   ): Promise<DsdResponseDto> {
-    // Fetch employee details to get names
-    const employeeIds = employees.map((e) => e.employeeId);
+    // Fetch employee details to get names and employeeId (external ID)
+    const employeeSystemIds = employees.map((e) => e.employeeId);
     const employeeDetails = await this.prisma.employee.findMany({
-      where: { id: { in: employeeIds } },
-      select: { id: true, firstName: true, lastName: true },
+      where: { id: { in: employeeSystemIds } },
+      select: { id: true, employeeId: true, firstName: true, lastName: true },
     });
     const employeeMap = new Map(
-      employeeDetails.map((e) => [e.id, `${e.firstName} ${e.lastName}`]),
+      employeeDetails.map((e) => [
+        e.id,
+        {
+          name: `${e.firstName} ${e.lastName}`,
+          employeeId: e.employeeId,
+        },
+      ]),
     );
 
-    // Fetch asset details to get names
-    const assetIds = assets
+    // Fetch asset details to get names and assetId (external ID)
+    const assetSystemIds = assets
       .map((a) => a.assetId)
       .filter((id): id is string => id !== null);
     const assetDetails = await this.prisma.asset.findMany({
-      where: { id: { in: assetIds } },
-      select: { id: true, assetSubTypeId: true },
+      where: { id: { in: assetSystemIds } },
+      select: { id: true, assetId: true, assetSubTypeId: true },
     });
-    const assetMap = new Map(assetDetails.map((a) => [a.id, a.assetSubTypeId]));
+    const assetMap = new Map(
+      assetDetails.map((a) => [
+        a.id,
+        {
+          name: a.assetSubTypeId,
+          assetId: a.assetId,
+        },
+      ]),
+    );
 
     return {
       id: dsd.id,
@@ -890,15 +904,23 @@ export class DsdService {
       activityName: activityName,
       projectId: projectId,
       employees:
-        employees.map((e) => ({
-          ...e,
-          employeeName: employeeMap.get(e.employeeId) || null,
-        })) || [],
+        employees.map((e) => {
+          const empData = employeeMap.get(e.employeeId);
+          return {
+            ...e,
+            employeeId: empData?.employeeId || '',
+            employeeName: empData?.name || null,
+          };
+        }) || [],
       assets:
-        assets.map((a) => ({
-          ...a,
-          assetName: a.assetId ? assetMap.get(a.assetId) || null : null,
-        })) || [],
+        assets.map((a) => {
+          const assetData = a.assetId ? assetMap.get(a.assetId) : null;
+          return {
+            ...a,
+            assetId: assetData?.assetId || null,
+            assetName: assetData?.name || null,
+          };
+        }) || [],
       createdAt: dsd.createdAt,
       updatedAt: dsd.updatedAt,
     };
