@@ -4,7 +4,12 @@
 /* eslint-disable @typescript-eslint/no-unsafe-return */
 /* eslint-disable @typescript-eslint/no-unsafe-argument */
 
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { PrismaService } from '../prisma';
@@ -568,13 +573,42 @@ export class ProjectsService {
     };
   }
 
-  async findOne(id: string): Promise<ProjectResponseDto> {
+  async findOne(
+    id: string,
+    currentUser?: { id: string; role?: { slug: string }; roleSlug?: string },
+  ): Promise<ProjectResponseDto> {
     const project = await this.prisma.project.findUnique({
       where: { id },
     });
 
     if (!project) {
       throw new NotFoundException(`Project with ID ${id} not found`);
+    }
+
+    // Row-level access control: restricted roles can only view their assigned projects
+    if (currentUser) {
+      const restrictedRoles = [
+        'foreman',
+        'quantity_surveyor',
+        'project_manager',
+      ];
+      const userRoleSlug = currentUser.role?.slug || currentUser.roleSlug;
+
+      if (userRoleSlug && restrictedRoles.includes(userRoleSlug)) {
+        const assignment = await this.prisma.projectAssignment.findFirst({
+          where: {
+            userId: currentUser.id,
+            projectId: id,
+            isActive: true,
+          },
+        });
+
+        if (!assignment) {
+          throw new ForbiddenException(
+            'You do not have permission to access this project',
+          );
+        }
+      }
     }
 
     return project as ProjectResponseDto;

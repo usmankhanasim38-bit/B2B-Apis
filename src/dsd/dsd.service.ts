@@ -649,10 +649,20 @@ export class DsdService {
       projectWhere.id = filterDto.projectId;
     }
     if (filterDto.search) {
-      projectWhere.projectName = {
-        contains: filterDto.search,
-        mode: 'insensitive',
-      };
+      projectWhere.OR = [
+        {
+          projectName: {
+            contains: filterDto.search,
+            mode: 'insensitive',
+          },
+        },
+        {
+          d365ProjectId: {
+            contains: filterDto.search,
+            mode: 'insensitive',
+          },
+        },
+      ];
     }
 
     const projects = await this.prisma.project.findMany({

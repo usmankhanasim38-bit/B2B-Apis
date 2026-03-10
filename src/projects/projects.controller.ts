@@ -184,8 +184,15 @@ export class ProjectsController {
     status: HttpStatus.NOT_FOUND,
     description: 'Project not found',
   })
-  async findOne(@Param('id') id: string): Promise<ProjectResponseDto> {
-    return this.projectsService.findOne(id);
+  @ApiResponse({
+    status: HttpStatus.FORBIDDEN,
+    description: 'Access denied – you are not assigned to this project',
+  })
+  async findOne(
+    @Param('id') id: string,
+    @CurrentUser() currentUser: User,
+  ): Promise<ProjectResponseDto> {
+    return this.projectsService.findOne(id, currentUser);
   }
 
   @Get(':projectId/mainactivities')
