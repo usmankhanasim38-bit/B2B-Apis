@@ -63,11 +63,23 @@ export class DsdResponseDto {
   @ApiProperty({ example: 'user_123', required: false })
   submittedById?: string | null;
 
+  @ApiProperty({ example: 'John Doe', required: false })
+  submittedByName?: string | null;
+
+  @ApiProperty({ example: 'EMP-001', required: false })
+  submittedByEmployeeId?: string | null;
+
   @ApiProperty({ required: false })
   submittedAt?: Date | null;
 
   @ApiProperty({ example: 'user_456', required: false })
   approvedById?: string | null;
+
+  @ApiProperty({ example: 'Jane Smith', required: false })
+  approvedByName?: string | null;
+
+  @ApiProperty({ example: 'EMP-002', required: false })
+  approvedByEmployeeId?: string | null;
 
   @ApiProperty({ required: false })
   approvedAt?: Date | null;
