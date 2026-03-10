@@ -48,4 +48,28 @@ export class ProjectResponseDto {
 
   @ApiProperty({ required: false, nullable: true })
   customerAccount?: string | null;
+
+  @ApiProperty({
+    required: false,
+    nullable: true,
+    description:
+      'Number of foremen assigned to this project (only for super admin and project manager)',
+  })
+  foremanCount?: number;
+
+  @ApiProperty({
+    required: false,
+    nullable: true,
+    description:
+      'Number of quantity surveyors assigned to this project (only for super admin and project manager)',
+  })
+  qsCount?: number;
+
+  @ApiProperty({
+    required: false,
+    nullable: true,
+    description:
+      'Number of completed DSDs for this project (only for super admin and project manager)',
+  })
+  completedDsdsCount?: number;
 }

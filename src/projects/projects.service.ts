@@ -367,8 +367,109 @@ export class ProjectsService {
       this.prisma.project.count({ where }),
     ]);
 
+    // Add counts for super_admin and project_manager roles only
+    let projectsWithCounts = projects as ProjectResponseDto[];
+
+    if (currentUser) {
+      const userRoleSlug = currentUser.role?.slug || currentUser.roleSlug;
+
+      // Check if user is super_admin or project_manager
+      const shouldIncludeCounts =
+        userRoleSlug === 'super_admin' || userRoleSlug === 'project_manager';
+
+      if (shouldIncludeCounts && projects.length > 0) {
+        const projectIds = projects.map((p) => p.id);
+
+        // Get all activities for these projects first
+        const activities = await this.prisma.activity.findMany({
+          where: { projectId: { in: projectIds } },
+          select: { id: true, projectId: true },
+        });
+
+        const activityIds = activities.map((a) => a.id);
+        const activityProjectMap = new Map(
+          activities.map((a) => [a.id, a.projectId]),
+        );
+
+        // Get counts in parallel for better performance
+        const [foremanCounts, qsCounts, completedDsdCounts] = await Promise.all(
+          [
+            // Count foremen per project
+            this.prisma.projectAssignment.groupBy({
+              by: ['projectId'],
+              where: {
+                projectId: { in: projectIds },
+                role: 'foreman',
+                isActive: true,
+              },
+              _count: {
+                id: true,
+              },
+            }),
+            // Count QS per project
+            this.prisma.projectAssignment.groupBy({
+              by: ['projectId'],
+              where: {
+                projectId: { in: projectIds },
+                role: 'quantity_surveyor',
+                isActive: true,
+              },
+              _count: {
+                id: true,
+              },
+            }),
+            // Count completed DSDs per activity
+            activityIds.length > 0
+              ? this.prisma.dsd.groupBy({
+                  by: ['activityId'],
+                  where: {
+                    activityId: { in: activityIds },
+                    dsdStatus: 'COMPLETED',
+                  },
+                  _count: {
+                    id: true,
+                  },
+                })
+              : [],
+          ],
+        );
+
+        // Create lookup maps for O(1) access
+        const foremanCountMap = new Map(
+          foremanCounts.map((c) => [c.projectId, c._count.id]),
+        );
+        const qsCountMap = new Map(
+          qsCounts.map((c) => [c.projectId, c._count.id]),
+        );
+
+        // Count DSDs per project by aggregating from activities
+        const dsdCountsByProject = new Map<string, number>();
+        completedDsdCounts.forEach((dsd) => {
+          const projectId = activityProjectMap.get(dsd.activityId);
+          if (projectId) {
+            dsdCountsByProject.set(
+              projectId,
+              (dsdCountsByProject.get(projectId) || 0) + dsd._count.id,
+            );
+          }
+        });
+
+        // Add counts to projects
+        projectsWithCounts = projects.map((project) => ({
+          ...project,
+          foremanCount: foremanCountMap.get(project.id) || 0,
+          qsCount: qsCountMap.get(project.id) || 0,
+          completedDsdsCount: dsdCountsByProject.get(project.id) || 0,
+        })) as ProjectResponseDto[];
+
+        this.logger.log(
+          `Added counts for ${projectsWithCounts.length} projects (user role: ${userRoleSlug})`,
+        );
+      }
+    }
+
     return {
-      data: projects as ProjectResponseDto[],
+      data: projectsWithCounts,
       total,
       page,
       limit,
