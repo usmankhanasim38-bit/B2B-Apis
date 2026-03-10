@@ -290,14 +290,39 @@ export class ProjectsService {
     const limit = Number(query.limit) || 10;
     const skip = (page - 1) * limit;
 
-    const where: any = query.location
-      ? {
-          location: {
-            contains: query.location,
+    const where: any = {};
+
+    // Filter by location
+    if (query.location) {
+      where.location = {
+        contains: query.location,
+        mode: 'insensitive' as const,
+      };
+    }
+
+    // Search by id, d365ProjectId, or projectName (partial match)
+    if (query.search) {
+      where.OR = [
+        {
+          id: {
+            contains: query.search,
             mode: 'insensitive' as const,
           },
-        }
-      : {};
+        },
+        {
+          d365ProjectId: {
+            contains: query.search,
+            mode: 'insensitive' as const,
+          },
+        },
+        {
+          projectName: {
+            contains: query.search,
+            mode: 'insensitive' as const,
+          },
+        },
+      ];
+    }
 
     // Filter by user role: if user is foreman, QS, or PM, only show their assigned projects
     if (currentUser) {
