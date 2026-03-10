@@ -583,8 +583,17 @@ export class DsdService {
       `Fetching DSDs grouped by project with filters: ${JSON.stringify(filterDto)}`,
     );
 
-    // Get all DSDs
+    // Build where clause for DSDs filtering
+    const dsdWhere: Prisma.dsdWhereInput = {};
+
+    // Filter by status if provided
+    if (filterDto.dsdStatus) {
+      dsdWhere.dsdStatus = filterDto.dsdStatus;
+    }
+
+    // Get all DSDs with optional status filter
     const dsds = await this.prisma.dsd.findMany({
+      where: dsdWhere,
       orderBy: {
         createdAt: 'desc',
       },
