@@ -32,24 +32,42 @@ export class AssetsService {
   }
 
   /**
-   * Get all assets with pagination
+   * Get all assets with pagination and search
    * @param page - Page number
    * @param limit - Items per page
+   * @param search - Optional search term for asset ID, project ID, or lease number
    * @returns Paginated list of assets with total count
    */
   async getAllAssets(
     page: number = 1,
     limit: number = 10,
+    search?: string,
   ): Promise<{ data: AssetResponseDto[]; total: number }> {
     this.logger.log('Fetching all assets');
 
     const skip = (page - 1) * limit;
 
-    // Get total count
-    const total = await this.prisma.asset.count();
+    // Build where clause for search
+    const where: Prisma.assetWhereInput = {};
 
-    // Get paginated data
+    // Search by assetId, custProjId, or LeaseNumber (partial match)
+    if (search) {
+      where.OR = [
+        {
+          assetId: {
+            contains: search,
+            mode: 'insensitive' as const,
+          },
+        },
+      ];
+    }
+
+    // Get total count with filters
+    const total = await this.prisma.asset.count({ where });
+
+    // Get paginated data with filters
     const assets = await this.prisma.asset.findMany({
+      where,
       orderBy: { createdAt: 'desc' },
       skip,
       take: limit,

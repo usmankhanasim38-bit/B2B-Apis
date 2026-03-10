@@ -15,7 +15,7 @@ export class AssetsController {
   @ApiOperation({
     summary: 'Get all assets',
     description:
-      'Retrieves a list of all assets in the system with pagination support.',
+      'Retrieves a list of all assets in the system with pagination support. Search by asset ID',
   })
   @ApiResponse({
     status: HttpStatus.OK,
@@ -28,7 +28,11 @@ export class AssetsController {
     const page = Number(filterDto.page) || 1;
     const limit = Number(filterDto.limit) || 10;
 
-    const { data, total } = await this.assetsService.getAllAssets(page, limit);
+    const { data, total } = await this.assetsService.getAllAssets(
+      page,
+      limit,
+      filterDto.search,
+    );
 
     return new PaginatedResponseDto(
       HttpStatus.OK,
