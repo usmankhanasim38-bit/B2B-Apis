@@ -15,7 +15,7 @@ export class EmployeesController {
   @ApiOperation({
     summary: 'Get all employees',
     description:
-      'Retrieves a list of all employees in the system with pagination support.',
+      'Retrieves a list of all employees in the system with pagination support. Search by employee ID, first name, or last name.',
   })
   @ApiResponse({
     status: HttpStatus.OK,
@@ -31,6 +31,7 @@ export class EmployeesController {
     const { data, total } = await this.employeesService.getAllEmployees(
       page,
       limit,
+      filterDto.search,
     );
 
     return new PaginatedResponseDto(
