@@ -11,6 +11,9 @@ export class DsdEmployeeResponseDto {
   @ApiProperty({ example: 'EMP-001' })
   employeeId: string;
 
+  @ApiProperty({ example: 'John Doe', required: false })
+  employeeName?: string | null;
+
   @ApiProperty({ example: 8.5, required: false })
   hoursWorked?: number | null;
 
@@ -27,6 +30,9 @@ export class DsdAssetResponseDto {
 
   @ApiProperty({ example: 'ASSET-001', required: false })
   assetId?: string | null;
+
+  @ApiProperty({ example: 'Excavator', required: false })
+  assetName?: string | null;
 
   @ApiProperty({ example: 6.0, required: false })
   hoursUsed?: number | null;

@@ -314,7 +314,7 @@ export class DsdService {
           where: { dsdId: dsd.id },
         });
         const activity = activityMap.get(dsd.activityId);
-        return this.mapToDsdResponseDto(
+        return await this.mapToDsdResponseDto(
           dsd,
           employees,
           assets,
@@ -486,7 +486,7 @@ export class DsdService {
     });
 
     this.logger.log(`DSD completed successfully with ID: ${id}`);
-    return this.mapToDsdResponseDto(
+    return await this.mapToDsdResponseDto(
       finalDsd!,
       employees,
       assets,
@@ -553,7 +553,7 @@ export class DsdService {
     });
 
     this.logger.log(`DSD approved successfully with ID: ${id}`);
-    return this.mapToDsdResponseDto(
+    return await this.mapToDsdResponseDto(
       updatedDsd,
       employees,
       assets,
@@ -681,7 +681,7 @@ export class DsdService {
       });
 
       projectData.dsds.push(
-        this.mapToDsdResponseDto(
+        await this.mapToDsdResponseDto(
           dsd,
           employees,
           assets,
@@ -815,7 +815,7 @@ export class DsdService {
       });
 
       activityData.dsds.push(
-        this.mapToDsdResponseDto(
+        await this.mapToDsdResponseDto(
           dsd,
           employees,
           assets,
@@ -837,13 +837,33 @@ export class DsdService {
    * @param projectId - Optional project ID
    * @returns DsdResponseDto
    */
-  private mapToDsdResponseDto(
+  private async mapToDsdResponseDto(
     dsd: Prisma.dsdGetPayload<Record<string, never>>,
     employees: Prisma.dsdEmployeeTimesheetGetPayload<Record<string, never>>[],
     assets: Prisma.dsdAssetsTimesheetGetPayload<Record<string, never>>[],
     activityName?: string | null,
     projectId?: string | null,
-  ): DsdResponseDto {
+  ): Promise<DsdResponseDto> {
+    // Fetch employee details to get names
+    const employeeIds = employees.map((e) => e.employeeId);
+    const employeeDetails = await this.prisma.employee.findMany({
+      where: { id: { in: employeeIds } },
+      select: { id: true, firstName: true, lastName: true },
+    });
+    const employeeMap = new Map(
+      employeeDetails.map((e) => [e.id, `${e.firstName} ${e.lastName}`]),
+    );
+
+    // Fetch asset details to get names
+    const assetIds = assets
+      .map((a) => a.assetId)
+      .filter((id): id is string => id !== null);
+    const assetDetails = await this.prisma.asset.findMany({
+      where: { id: { in: assetIds } },
+      select: { id: true, assetSubTypeId: true },
+    });
+    const assetMap = new Map(assetDetails.map((a) => [a.id, a.assetSubTypeId]));
+
     return {
       id: dsd.id,
       startTime: dsd.startTime,
@@ -860,8 +880,16 @@ export class DsdService {
       activityId: dsd.activityId,
       activityName: activityName,
       projectId: projectId,
-      employees: employees || [],
-      assets: assets || [],
+      employees:
+        employees.map((e) => ({
+          ...e,
+          employeeName: employeeMap.get(e.employeeId) || null,
+        })) || [],
+      assets:
+        assets.map((a) => ({
+          ...a,
+          assetName: a.assetId ? assetMap.get(a.assetId) || null : null,
+        })) || [],
       createdAt: dsd.createdAt,
       updatedAt: dsd.updatedAt,
     };
