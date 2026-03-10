@@ -392,47 +392,47 @@ export class ProjectsService {
         );
 
         // Get counts in parallel for better performance
-        const [foremanCounts, qsCounts, completedDsdCounts] = await Promise.all(
-          [
-            // Count foremen per project
-            this.prisma.projectAssignment.groupBy({
-              by: ['projectId'],
-              where: {
-                projectId: { in: projectIds },
-                role: 'foreman',
-                isActive: true,
-              },
-              _count: {
-                id: true,
-              },
-            }),
-            // Count QS per project
-            this.prisma.projectAssignment.groupBy({
-              by: ['projectId'],
-              where: {
-                projectId: { in: projectIds },
-                role: 'quantity_surveyor',
-                isActive: true,
-              },
-              _count: {
-                id: true,
-              },
-            }),
-            // Count completed DSDs per activity
-            activityIds.length > 0
-              ? this.prisma.dsd.groupBy({
-                  by: ['activityId'],
-                  where: {
-                    activityId: { in: activityIds },
-                    dsdStatus: 'COMPLETED',
-                  },
-                  _count: {
-                    id: true,
-                  },
-                })
-              : [],
-          ],
-        );
+        const [foremanCounts, qsCounts] = await Promise.all([
+          // Count foremen per project
+          this.prisma.projectAssignment.groupBy({
+            by: ['projectId'],
+            where: {
+              projectId: { in: projectIds },
+              role: 'foreman',
+              isActive: true,
+            },
+            _count: {
+              id: true,
+            },
+          }),
+          // Count QS per project
+          this.prisma.projectAssignment.groupBy({
+            by: ['projectId'],
+            where: {
+              projectId: { in: projectIds },
+              role: 'quantity_surveyor',
+              isActive: true,
+            },
+            _count: {
+              id: true,
+            },
+          }),
+        ]);
+
+        // Count completed DSDs per activity (separate to avoid type inference issues)
+        const completedDsdCounts =
+          activityIds.length > 0
+            ? await this.prisma.dsd.groupBy({
+                by: ['activityId'],
+                where: {
+                  activityId: { in: activityIds },
+                  dsdStatus: 'COMPLETED',
+                },
+                _count: {
+                  id: true,
+                },
+              })
+            : [];
 
         // Create lookup maps for O(1) access
         const foremanCountMap = new Map(
