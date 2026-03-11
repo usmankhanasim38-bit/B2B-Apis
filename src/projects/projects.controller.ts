@@ -8,13 +8,18 @@ import {
   HttpStatus,
   Query,
   UseGuards,
+  UseInterceptors,
+  UploadedFile,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import {
   ApiTags,
   ApiOperation,
   ApiResponse,
   ApiOkResponse,
   ApiBearerAuth,
+  ApiConsumes,
+  ApiBody,
 } from '@nestjs/swagger';
 import { ProjectsService } from './projects.service';
 import {
@@ -25,6 +30,7 @@ import {
   MainActivityQueryDto,
   SubActivityQueryDto,
   ProjectQueryDto,
+  CreateProjectDto,
 } from './dto';
 import { RequirePermissions, CurrentUser } from '../auth/decorators';
 import { PaginatedResponseDto } from '../common/dto';
@@ -62,6 +68,72 @@ export class ProjectsController {
     return this.projectsService.queueProjectSync(
       syncProjectDto.projectId,
       syncProjectDto.dataAreaId || 'ps',
+    );
+  }
+
+  @Post('create')
+  @RequirePermissions({ resource: 'projects', action: 'create' })
+  @UseInterceptors(FileInterceptor('file'))
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['projectId', 'name'],
+      properties: {
+        projectId: {
+          type: 'string',
+          description: 'Project ID (unique identifier)',
+          example: 'PRJ-2026-001',
+        },
+        name: {
+          type: 'string',
+          description: 'Project name',
+          example: 'New Construction Project',
+        },
+        description: {
+          type: 'string',
+          description: 'Project description',
+          example: 'This is a new commercial building construction project',
+        },
+        location: {
+          type: 'string',
+          description: 'Project location',
+          example: 'Downtown Dubai',
+        },
+        file: {
+          type: 'string',
+          format: 'binary',
+          description: 'Excel file containing project tasks and subtasks',
+        },
+      },
+    },
+  })
+  @ApiOperation({
+    summary: 'Create project manually with Excel file',
+    description:
+      'Queues a background job to create a project manually with activities from Excel file. Returns job ID immediately for tracking.',
+  })
+  @ApiResponse({
+    status: HttpStatus.ACCEPTED,
+    description:
+      'Project creation job queued successfully. Use job ID to check status.',
+  })
+  @ApiResponse({
+    status: HttpStatus.UNAUTHORIZED,
+    description: 'Unauthorized - Invalid or missing JWT token',
+  })
+  @ApiResponse({
+    status: HttpStatus.BAD_REQUEST,
+    description: 'Invalid request data',
+  })
+  async createProject(
+    @Body() createProjectDto: CreateProjectDto,
+    @UploadedFile() file?: any,
+  ): Promise<any> {
+    return this.projectsService.queueManualProjectCreation(
+      createProjectDto,
+      file,
     );
   }
 
