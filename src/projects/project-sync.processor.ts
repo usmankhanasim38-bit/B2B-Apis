@@ -69,6 +69,18 @@ export class ProjectSyncProcessor extends WorkerHost {
         dataAreaId,
       );
 
+      // Save import file keys to database if provided and project was created
+      let importFileId: string | undefined;
+      if (fileWithoutComplexKey || fileWithComplexKey) {
+        const importFile = await this.projectsService.saveProjectImportFiles(
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument
+          projectResult.databaseId,
+          fileWithoutComplexKey,
+          fileWithComplexKey,
+        );
+        importFileId = importFile.id;
+      }
+
       // Mark project creation as 33% complete
       await job.updateProgress(33);
       await this.projectsService.updateJobStatus(job.id as string, 'ACTIVE', {
@@ -88,6 +100,14 @@ export class ProjectSyncProcessor extends WorkerHost {
         );
 
         try {
+          // Update import file status to PROCESSING
+          if (importFileId) {
+            await this.projectsService.updateImportFileStatus(
+              importFileId,
+              'PROCESSING',
+            );
+          }
+
           // TODO: Handle both files according to your business logic
           // For now, processing fileWithoutComplex if available, otherwise fileWithComplex
           const fileKeyToProcess = fileWithoutComplexKey || fileWithComplexKey;
@@ -137,11 +157,28 @@ export class ProjectSyncProcessor extends WorkerHost {
               );
             }
           }
+
+          // Update import file status to COMPLETED
+          if (importFileId) {
+            await this.projectsService.updateImportFileStatus(
+              importFileId,
+              'COMPLETED',
+            );
+          }
         } catch (excelError) {
           this.logger.error(
             `Failed to process Excel file for project ${d365ProjectId}:`,
             excelError instanceof Error ? excelError.stack : String(excelError),
           );
+
+          // Update import file status to FAILED
+          if (importFileId) {
+            await this.projectsService.updateImportFileStatus(
+              importFileId,
+              'FAILED',
+            );
+          }
+
           // Continue even if Excel processing fails - project is still created
           activitiesResult.errors.push(
             excelError instanceof Error

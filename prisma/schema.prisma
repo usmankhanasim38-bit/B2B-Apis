@@ -188,6 +188,7 @@ model Project {
   @@map("projects")
   activities Activity[]
   assignments ProjectAssignment[]
+  importFiles ProjectImportFile[]
 }
 
 
@@ -252,6 +253,26 @@ model ProjectSyncJob {
   @@map("project_sync_jobs")
 }
 
+model ProjectImportFile {
+  id                     String   @id @default(cuid())
+  projectId              String
+  project                Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  fileWithoutComplexKey  String?  // S3 key for without_complex Excel file
+  fileWithComplexKey     String?  // S3 key for with_complex Excel file
+
+  uploadedBy             String?  // User ID who uploaded the files
+  status                 String   @default("PENDING") // PENDING, PROCESSING, COMPLETED, FAILED
+
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  @@index([projectId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("project_import_files")
+}
+
 
 
 model dsd {
@@ -259,16 +280,16 @@ model dsd {
   startTime    DateTime? // When task starts
   endTime      DateTime? // When task ends
   dsdStatus    String    @default("IN_PROGRESS") // Status: IN_PROGRESS, COMPLETED, PENDING_APPROVAL, APPROVED
-  submittedById String?   // User ID of the foreman who submitted the DSD for approval 
+  submittedById String?   // User ID of the foreman who submitted the DSD for approval
   submittedAt DateTime? // When the DSD was submitted for approval
-  completedQuantity Float?   // Quantity of work completed 
+  completedQuantity Float?   // Quantity of work completed
 
    //Project manager approval fields
    approvedById String?   // User ID of the approver
    approvedAt DateTime?   // When the DSD was approved
    approverNotes String?   // Any notes from the approver regarding the approval
 
-    // photos 
+    // photos
     photobeforeUrl String?   // URL to photo taken before the work started
     photoafterUrl String?   // URL to photo taken after the work completed
 
@@ -287,7 +308,7 @@ model dsdEmployeeTimesheet {
   employeeId String  //FK to Employee
   hoursWorked Float?   // Number of hours worked by the employee on the DSD task
   createdAt  DateTime @default(now())
-  @@index([dsdId])    
+  @@index([dsdId])
   @@index([employeeId])
   @@map("dsd_employees")
 }
@@ -329,17 +350,17 @@ model employee {
 
 model asset {
   id           String   @id @default(cuid())
-  assetId      String   
+  assetId      String
   assetSubTypeId String?  // Name of asset
   LeaseNumber String?  // "TM-Lease-Z-000015",
   currencyCode String?  // "AED"
   leaseType String?  // "Hourly"
-  fuel String?  // 
+  fuel String?  //
   custAccount String  // "IC000012",
   custProjId String  // "CP000012",
   startDate DateTime?  // lease start date
   endDate DateTime?  // lease end date
-  leaseRate Float?  // lease rate 
+  leaseRate Float?  // lease rate
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
   @@unique([assetId, custProjId])
@@ -354,13 +375,13 @@ model ProjectAssignment {
   role        String   // "foreman" | "quantity_surveyor" | "project_manager"
   assignedAt  DateTime @default(now())
   isActive    Boolean  @default(true)
-  
+
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  
+
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
-  
+
   @@unique([userId, projectId])
   @@index([userId])
   @@index([projectId])

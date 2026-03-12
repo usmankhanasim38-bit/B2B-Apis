@@ -119,6 +119,32 @@ export class ProjectsService {
       },
     });
 
+    // Save import file keys to project_import_files table if provided
+    if (
+      createProjectDto.fileWithoutComplexKey ||
+      createProjectDto.fileWithComplexKey
+    ) {
+      // First check if project exists to get its database ID
+      const existingProject = await this.prisma.project.findFirst({
+        where: {
+          d365ProjectId: createProjectDto.d365ProjectId,
+        },
+      });
+
+      if (existingProject) {
+        // Project exists, save with projectId
+        await this.prisma.projectImportFile.create({
+          data: {
+            projectId: existingProject.id,
+            fileWithoutComplexKey: createProjectDto.fileWithoutComplexKey,
+            fileWithComplexKey: createProjectDto.fileWithComplexKey,
+            status: 'PENDING',
+          },
+        });
+      }
+      // If project doesn't exist yet, we'll save it in the processor after project creation
+    }
+
     // Add job to queue with S3 keys if provided
     const job = await this.projectSyncQueue.add(
       QUEUE_JOBS.MANUAL_CREATE,
@@ -513,6 +539,87 @@ export class ProjectsService {
         ...data,
       },
     });
+  }
+
+  /**
+   * Save project import files to database
+   */
+  async saveProjectImportFiles(
+    projectId: string,
+    fileWithoutComplexKey?: string,
+    fileWithComplexKey?: string,
+  ): Promise<{ id: string }> {
+    // Check if entry already exists for this project
+    const existing = await this.prisma.projectImportFile.findFirst({
+      where: {
+        projectId,
+        status: 'PENDING',
+      },
+    });
+
+    if (existing) {
+      // Update existing entry
+      const updated = await this.prisma.projectImportFile.update({
+        where: { id: existing.id },
+        data: {
+          fileWithoutComplexKey,
+          fileWithComplexKey,
+          updatedAt: new Date(),
+        },
+      });
+      return { id: updated.id };
+    }
+
+    // Create new entry
+    const created = await this.prisma.projectImportFile.create({
+      data: {
+        projectId,
+        fileWithoutComplexKey,
+        fileWithComplexKey,
+        status: 'PENDING',
+      },
+    });
+
+    return { id: created.id };
+  }
+
+  /**
+   * Update import file status
+   */
+  async updateImportFileStatus(
+    importFileId: string,
+    status: 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED',
+  ): Promise<void> {
+    await this.prisma.projectImportFile.update({
+      where: { id: importFileId },
+      data: { status, updatedAt: new Date() },
+    });
+  }
+
+  /**
+   * Get latest import files for a project
+   */
+  async getLatestProjectImportFiles(projectId: string): Promise<{
+    fileWithoutComplexKey?: string;
+    fileWithComplexKey?: string;
+  } | null> {
+    const latest = await this.prisma.projectImportFile.findFirst({
+      where: { projectId },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        fileWithoutComplexKey: true,
+        fileWithComplexKey: true,
+      },
+    });
+
+    if (!latest) {
+      return null;
+    }
+
+    return {
+      fileWithoutComplexKey: latest.fileWithoutComplexKey ?? undefined,
+      fileWithComplexKey: latest.fileWithComplexKey ?? undefined,
+    };
   }
 
   /**
