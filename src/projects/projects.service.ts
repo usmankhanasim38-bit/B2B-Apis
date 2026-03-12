@@ -315,6 +315,7 @@ export class ProjectsService {
               activityNumber: activity.activityNumber || null,
               taskElementId: taskElementId, // Unique identifier with parent context
               name: activity.name,
+              description: activity.description || null,
               unit: activity.unit || null,
               quantity: activity.quantity || 0,
               outlineLevel: activity.outlineLevel || 1,

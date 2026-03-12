@@ -5,7 +5,8 @@ const logger = new Logger('ExcelParser');
 
 export interface ParsedActivity {
   activityNumber?: string; // Price Code for main, Code* for sub
-  name: string; // Bill Description for main, Description* for sub
+  name: string; // Trade Description for main, Description* for sub
+  description?: string; // Bill Description for main, additional details for sub
   unit?: string;
   quantity?: number; // Bill Quantity for main, Production for sub
   outlineLevel: number; // 1 for main, 2 for sub
@@ -222,7 +223,7 @@ export async function parseExcelActivities(
 
           const activity: ParsedActivity = {
             activityNumber: mainActivityNumber, // Price Code
-            name: mainActivityName,
+            name: mainActivityName || 'Unnamed Activity', // Trade Description
             description: billDescription, // Bill Description
             unit: unit || undefined,
             quantity: parseNumeric(billQuantity), // Bill Quantity
