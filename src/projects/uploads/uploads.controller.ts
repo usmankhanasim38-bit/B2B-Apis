@@ -9,10 +9,10 @@ import {
 import { RequirePermissions } from '../../auth/decorators';
 import { ApiResponseDto } from '../../common/dto';
 import {
-  CreatePresignedGetUrlDto,
-  CreatePresignedUploadUrlDto,
-  PresignedGetUrlResponseDto,
-  PresignedUploadUrlResponseDto,
+  ProjectCreatePresignedGetUrlDto,
+  ProjectCreatePresignedUploadUrlDto,
+  ProjectPresignedGetUrlResponseDto,
+  ProjectPresignedUploadUrlResponseDto,
 } from './dto';
 import { ProjectUploadsService } from './uploads.service';
 
@@ -31,7 +31,7 @@ export class ProjectUploadsController {
       'Returns a temporary pre-signed URL for uploading Excel files to S3. Use the returned uploadUrl with HTTP PUT to upload your file. Valid for 30 minutes. Required fields: projectId, fileType (without_complex or with_complex), fileName, and contentType.',
   })
   @ApiBody({
-    type: CreatePresignedUploadUrlDto,
+    type: ProjectCreatePresignedUploadUrlDto,
     description: 'Request parameters',
     examples: {
       'Without Complex Activities': {
@@ -57,7 +57,7 @@ export class ProjectUploadsController {
   @ApiResponse({
     status: HttpStatus.CREATED,
     description: 'Pre-signed upload URL generated successfully',
-    type: PresignedUploadUrlResponseDto,
+    type: ProjectPresignedUploadUrlResponseDto,
   })
   @ApiResponse({
     status: HttpStatus.BAD_REQUEST,
@@ -72,8 +72,8 @@ export class ProjectUploadsController {
     description: 'AWS S3 configuration is missing or invalid',
   })
   async generatePresignedUploadUrl(
-    @Body() dto: CreatePresignedUploadUrlDto,
-  ): Promise<ApiResponseDto<PresignedUploadUrlResponseDto>> {
+    @Body() dto: ProjectCreatePresignedUploadUrlDto,
+  ): Promise<ApiResponseDto<ProjectPresignedUploadUrlResponseDto>> {
     const uploadData =
       await this.projectUploadsService.generatePresignedUploadUrl(dto);
 
@@ -93,13 +93,13 @@ export class ProjectUploadsController {
       'Returns a temporary pre-signed GET URL for downloading an existing Excel file from AWS S3 by object key.',
   })
   @ApiBody({
-    type: CreatePresignedGetUrlDto,
+    type: ProjectCreatePresignedGetUrlDto,
     description: 'Request body with S3 object key',
   })
   @ApiResponse({
     status: HttpStatus.OK,
     description: 'Pre-signed GET URL generated successfully',
-    type: PresignedGetUrlResponseDto,
+    type: ProjectPresignedGetUrlResponseDto,
   })
   @ApiResponse({
     status: HttpStatus.BAD_REQUEST,
@@ -114,8 +114,8 @@ export class ProjectUploadsController {
     description: 'AWS S3 configuration is missing or invalid',
   })
   async generatePresignedGetUrl(
-    @Body() dto: CreatePresignedGetUrlDto,
-  ): Promise<ApiResponseDto<PresignedGetUrlResponseDto>> {
+    @Body() dto: ProjectCreatePresignedGetUrlDto,
+  ): Promise<ApiResponseDto<ProjectPresignedGetUrlResponseDto>> {
     const getUrlData =
       await this.projectUploadsService.generatePresignedGetUrl(dto);
 

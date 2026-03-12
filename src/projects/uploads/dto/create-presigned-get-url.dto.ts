@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsNotEmpty, IsString } from 'class-validator';
 
-export class CreatePresignedGetUrlDto {
+export class ProjectCreatePresignedGetUrlDto {
   @ApiProperty({
     description: 'S3 object key to generate download URL for',
     example:

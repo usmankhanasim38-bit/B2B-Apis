@@ -3,10 +3,10 @@ import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Public } from '../../auth/decorators';
 import { ApiResponseDto } from '../../common/dto';
 import {
-  CreatePresignedGetUrlDto,
-  CreatePresignedUploadUrlDto,
-  PresignedGetUrlResponseDto,
-  PresignedUploadUrlResponseDto,
+  DsdCreatePresignedGetUrlDto,
+  DsdCreatePresignedUploadUrlDto,
+  DsdPresignedGetUrlResponseDto,
+  DsdPresignedUploadUrlResponseDto,
 } from './dto';
 import { DsdUploadsService } from './uploads.service';
 
@@ -27,7 +27,7 @@ export class DsdUploadsController {
   @ApiResponse({
     status: HttpStatus.CREATED,
     description: 'Pre-signed upload URL generated successfully',
-    type: PresignedUploadUrlResponseDto,
+    type: DsdPresignedUploadUrlResponseDto,
   })
   @ApiResponse({
     status: HttpStatus.BAD_REQUEST,
@@ -38,8 +38,8 @@ export class DsdUploadsController {
     description: 'AWS S3 configuration is missing or invalid',
   })
   async generatePresignedUploadUrl(
-    @Body() dto: CreatePresignedUploadUrlDto,
-  ): Promise<ApiResponseDto<PresignedUploadUrlResponseDto>> {
+    @Body() dto: DsdCreatePresignedUploadUrlDto,
+  ): Promise<ApiResponseDto<DsdPresignedUploadUrlResponseDto>> {
     const uploadData =
       await this.dsdUploadsService.generatePresignedUploadUrl(dto);
 
@@ -62,7 +62,7 @@ export class DsdUploadsController {
   @ApiResponse({
     status: HttpStatus.OK,
     description: 'Pre-signed GET URL generated successfully',
-    type: PresignedGetUrlResponseDto,
+    type: DsdPresignedGetUrlResponseDto,
   })
   @ApiResponse({
     status: HttpStatus.BAD_REQUEST,
@@ -73,8 +73,8 @@ export class DsdUploadsController {
     description: 'AWS S3 configuration is missing or invalid',
   })
   async generatePresignedGetUrl(
-    @Body() dto: CreatePresignedGetUrlDto,
-  ): Promise<ApiResponseDto<PresignedGetUrlResponseDto>> {
+    @Body() dto: DsdCreatePresignedGetUrlDto,
+  ): Promise<ApiResponseDto<DsdPresignedGetUrlResponseDto>> {
     const getUrlData =
       await this.dsdUploadsService.generatePresignedGetUrl(dto);
 
