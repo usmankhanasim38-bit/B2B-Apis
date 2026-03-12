@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 
-export class PresignedUploadUrlResponseDto {
+export class DsdPresignedUploadUrlResponseDto {
   @ApiProperty({
     description: 'S3 object key that should be used for this upload',
     example: 'mobile-uploads/1741200000000-95f37fd2-site-photo.jpg',

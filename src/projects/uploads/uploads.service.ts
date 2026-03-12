@@ -7,10 +7,10 @@ import {
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import {
-  CreatePresignedGetUrlDto,
-  CreatePresignedUploadUrlDto,
-  PresignedGetUrlResponseDto,
-  PresignedUploadUrlResponseDto,
+  ProjectCreatePresignedGetUrlDto,
+  ProjectCreatePresignedUploadUrlDto,
+  ProjectPresignedGetUrlResponseDto,
+  ProjectPresignedUploadUrlResponseDto,
 } from './dto';
 
 const S3_MAX_PRESIGNED_URL_EXPIRY_SECONDS = 1800; // 30 minutes
@@ -20,8 +20,8 @@ export class ProjectUploadsService {
   constructor(private readonly configService: ConfigService) {}
 
   async generatePresignedUploadUrl(
-    dto: CreatePresignedUploadUrlDto,
-  ): Promise<PresignedUploadUrlResponseDto> {
+    dto: ProjectCreatePresignedUploadUrlDto,
+  ): Promise<ProjectPresignedUploadUrlResponseDto> {
     const region = this.configService.get<string>('aws.region');
     const accessKeyId = this.configService.get<string>('aws.accessKeyId');
     const secretAccessKey = this.configService.get<string>(
@@ -64,8 +64,8 @@ export class ProjectUploadsService {
   }
 
   async generatePresignedGetUrl(
-    dto: CreatePresignedGetUrlDto,
-  ): Promise<PresignedGetUrlResponseDto> {
+    dto: ProjectCreatePresignedGetUrlDto,
+  ): Promise<ProjectPresignedGetUrlResponseDto> {
     const region = this.configService.get<string>('aws.region');
     const accessKeyId = this.configService.get<string>('aws.accessKeyId');
     const secretAccessKey = this.configService.get<string>(

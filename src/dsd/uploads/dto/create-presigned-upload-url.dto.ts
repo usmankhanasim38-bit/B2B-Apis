@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsNotEmpty, IsOptional, IsString, Matches } from 'class-validator';
 
-export class CreatePresignedUploadUrlDto {
+export class DsdCreatePresignedUploadUrlDto {
   @ApiProperty({
     description: 'Original file name to upload',
     example: 'site-photo.jpg',

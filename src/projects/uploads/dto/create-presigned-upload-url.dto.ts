@@ -6,7 +6,7 @@ export enum FileType {
   WITH_COMPLEX = 'with_complex',
 }
 
-export class CreatePresignedUploadUrlDto {
+export class ProjectCreatePresignedUploadUrlDto {
   @ApiProperty({
     description: 'Project ID for organizing files',
     example: 'D365-PRJ-001',
