@@ -14,10 +14,9 @@ export interface ProjectSyncJobData {
 }
 
 export interface ManualProjectCreateJobData {
-  projectId: string;
-  name: string;
-  description?: string;
-  location?: string;
-  fileBase64?: string; // Excel file as base64 string (for serialization through Redis)
+  d365ProjectId: string;
+  dataAreaId: string;
+  fileWithoutComplexKey?: string; // S3 object key for Excel file without complex activities
+  fileWithComplexKey?: string; // S3 object key for Excel file with complex activities
   attemptNumber?: number;
 }

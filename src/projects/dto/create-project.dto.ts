@@ -1,38 +1,39 @@
 import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateProjectDto {
   @ApiProperty({
-    description: 'Project ID (unique identifier)',
-    example: 'PRJ-2026-001',
+    description: 'Dynamics 365 Project ID',
+    example: 'D365-PRJ-001',
   })
   @IsNotEmpty()
   @IsString()
-  projectId: string;
+  d365ProjectId: string;
 
   @ApiProperty({
-    description: 'Project name',
-    example: 'New Construction Project',
-  })
-  @IsNotEmpty()
-  @IsString()
-  name: string;
-
-  @ApiProperty({
-    description: 'Project description',
-    example: 'This is a new commercial building construction project',
+    description: 'Data area ID (company/legal entity)',
+    example: 'ps',
     required: false,
   })
   @IsOptional()
   @IsString()
-  description?: string;
+  dataAreaId?: string;
 
-  @ApiProperty({
-    description: 'Project location',
-    example: 'Downtown Dubai',
-    required: false,
+  @ApiPropertyOptional({
+    description: 'S3 object key for Excel file without complex activities',
+    example:
+      'project_import_files/project_D365-PRJ-001/without_complex/1741200000000_activities.xlsx',
   })
   @IsOptional()
   @IsString()
-  location?: string;
+  fileWithoutComplexKey?: string;
+
+  @ApiPropertyOptional({
+    description: 'S3 object key for Excel file with complex activities',
+    example:
+      'project_import_files/project_D365-PRJ-001/with_complex/1741200000000_complex-activities.xlsx',
+  })
+  @IsOptional()
+  @IsString()
+  fileWithComplexKey?: string;
 }

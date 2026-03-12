@@ -2,6 +2,7 @@ import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 import { ProjectsService } from './projects.service';
+import { ProjectUploadsService } from './uploads/uploads.service';
 import {
   QUEUES,
   QUEUE_JOBS,
@@ -14,7 +15,10 @@ import { parseExcelActivities } from './utils/excel-parser.util';
 export class ProjectSyncProcessor extends WorkerHost {
   private readonly logger = new Logger(ProjectSyncProcessor.name);
 
-  constructor(private readonly projectsService: ProjectsService) {
+  constructor(
+    private readonly projectsService: ProjectsService,
+    private readonly projectUploadsService: ProjectUploadsService,
+  ) {
     super();
   }
 
@@ -38,19 +42,15 @@ export class ProjectSyncProcessor extends WorkerHost {
     job: Job<ManualProjectCreateJobData>,
   ): Promise<any> {
     const {
-      projectId,
-      name,
-      description,
-      location,
-      fileBase64,
+      d365ProjectId,
+      dataAreaId,
+      fileWithoutComplexKey,
+      fileWithComplexKey,
       attemptNumber,
     } = job.data;
 
-    // Convert base64 back to Buffer if file was provided
-    const fileBuffer = fileBase64 ? Buffer.from(fileBase64, 'base64') : null;
-
     this.logger.log(
-      `Processing manual creation job ${job.id}: ${job.name} for project ${projectId} (attempt ${attemptNumber || 1})${fileBuffer ? ' with Excel file' : ''}`,
+      `Processing manual creation job ${job.id}: ${job.name} for project ${d365ProjectId} (attempt ${attemptNumber || 1})${fileWithoutComplexKey || fileWithComplexKey ? ' with Excel files from S3' : ''}`,
     );
 
     // Update job status to ACTIVE in database
@@ -62,13 +62,11 @@ export class ProjectSyncProcessor extends WorkerHost {
     try {
       const startTime = Date.now();
 
-      // Step 1: Create project manually (no D365 sync)
+      // Step 1: Create project manually (fetch from D365 if needed)
       // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
       const projectResult = await this.projectsService.createProjectManually(
-        projectId,
-        name,
-        description,
-        location,
+        d365ProjectId,
+        dataAreaId,
       );
 
       // Mark project creation as 33% complete
@@ -83,50 +81,65 @@ export class ProjectSyncProcessor extends WorkerHost {
         errors: string[];
       } = { count: 0, created: 0, errors: [] };
 
-      // Step 2: Parse Excel and create activities if file provided
-      if (fileBuffer) {
-        this.logger.log(`Parsing Excel file for project ${projectId}`);
+      // Step 2: Download Excel files from S3 and create activities if files provided
+      if (fileWithoutComplexKey || fileWithComplexKey) {
+        this.logger.log(
+          `Downloading and parsing Excel files from S3 for project ${d365ProjectId}`,
+        );
 
         try {
-          // Parse Excel file
-          const parseResult = await parseExcelActivities(fileBuffer);
+          // TODO: Handle both files according to your business logic
+          // For now, processing fileWithoutComplex if available, otherwise fileWithComplex
+          const fileKeyToProcess = fileWithoutComplexKey || fileWithComplexKey;
 
-          this.logger.log(
-            `Parsed ${parseResult.parsedRows} activities from Excel (${parseResult.totalRows} total rows)`,
-          );
-
-          if (parseResult.errors.length > 0) {
-            this.logger.warn(
-              `Excel parsing had ${parseResult.errors.length} errors: ${parseResult.errors.join(', ')}`,
-            );
-          }
-
-          // Mark Excel parsing as 66% complete
-          await job.updateProgress(66);
-          await this.projectsService.updateJobStatus(
-            job.id as string,
-            'ACTIVE',
-            {
-              progress: 66,
-            },
-          );
-
-          // Step 3: Create activities in database
-          if (parseResult.activities.length > 0) {
-            activitiesResult =
-              await this.projectsService.createActivitiesFromExcel(
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-                projectResult.databaseId,
-                parseResult.activities,
+          if (fileKeyToProcess) {
+            // Download file from S3
+            this.logger.log(`Downloading file from S3: ${fileKeyToProcess}`);
+            const fileBuffer =
+              await this.projectUploadsService.downloadFileFromS3(
+                fileKeyToProcess,
               );
 
+            // Parse Excel file
+            const parseResult = await parseExcelActivities(fileBuffer);
+
             this.logger.log(
-              `Created ${activitiesResult.created}/${activitiesResult.count} activities`,
+              `Parsed ${parseResult.parsedRows} activities from Excel (${parseResult.totalRows} total rows)`,
             );
+
+            if (parseResult.errors.length > 0) {
+              this.logger.warn(
+                `Excel parsing had ${parseResult.errors.length} errors: ${parseResult.errors.join(', ')}`,
+              );
+            }
+
+            // Mark Excel parsing as 66% complete
+            await job.updateProgress(66);
+            await this.projectsService.updateJobStatus(
+              job.id as string,
+              'ACTIVE',
+              {
+                progress: 66,
+              },
+            );
+
+            // Step 3: Create activities in database
+            if (parseResult.activities.length > 0) {
+              activitiesResult =
+                await this.projectsService.createActivitiesFromExcel(
+                  // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument
+                  projectResult.databaseId,
+                  parseResult.activities,
+                );
+
+              this.logger.log(
+                `Created ${activitiesResult.created}/${activitiesResult.count} activities`,
+              );
+            }
           }
         } catch (excelError) {
           this.logger.error(
-            `Failed to process Excel file for project ${projectId}:`,
+            `Failed to process Excel file for project ${d365ProjectId}:`,
             excelError instanceof Error ? excelError.stack : String(excelError),
           );
           // Continue even if Excel processing fails - project is still created
@@ -141,7 +154,7 @@ export class ProjectSyncProcessor extends WorkerHost {
       const duration = Date.now() - startTime;
 
       this.logger.log(
-        `Job ${job.id} completed successfully in ${duration}ms. Project: ${projectId} created manually with ${activitiesResult.created} activities`,
+        `Job ${job.id} completed successfully in ${duration}ms. Project: ${d365ProjectId} created manually with ${activitiesResult.created} activities`,
       );
 
       // Update job progress to 100%
@@ -159,7 +172,7 @@ export class ProjectSyncProcessor extends WorkerHost {
 
       return {
         success: true,
-        projectId,
+        projectId: d365ProjectId,
         duration,
         completedAt: new Date().toISOString(),
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
@@ -168,7 +181,7 @@ export class ProjectSyncProcessor extends WorkerHost {
       };
     } catch (error) {
       this.logger.error(
-        `Job ${job.id} failed for manual creation of project ${projectId}:`,
+        `Job ${job.id} failed for manual creation of project ${d365ProjectId}:`,
         error instanceof Error ? error.stack : String(error),
       );
 
@@ -302,9 +315,9 @@ export class ProjectSyncProcessor extends WorkerHost {
     job: Job<ProjectSyncJobData | ManualProjectCreateJobData>,
     error: Error,
   ) {
-    const { projectId } = job.data;
-    const dataAreaId =
-      'dataAreaId' in job.data ? job.data.dataAreaId : 'manual';
+    const projectId =
+      'd365ProjectId' in job.data ? job.data.d365ProjectId : job.data.projectId;
+    const dataAreaId = job.data.dataAreaId;
 
     this.logger.error(
       `✗ Job ${job.id} failed permanently after ${job.attemptsMade} attempts. ` +
@@ -318,8 +331,10 @@ export class ProjectSyncProcessor extends WorkerHost {
    * Called when job is active (started processing)
    */
   onActive(job: Job<ProjectSyncJobData | ManualProjectCreateJobData>) {
+    const projectId =
+      'd365ProjectId' in job.data ? job.data.d365ProjectId : job.data.projectId;
     this.logger.debug(
-      `⚙ Job ${job.id} is now active. Processing project: ${job.data.projectId}`,
+      `⚙ Job ${job.id} is now active. Processing project: ${projectId}`,
     );
   }
 

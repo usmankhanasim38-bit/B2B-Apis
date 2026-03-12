@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto';
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call */
+
 import {
   GetObjectCommand,
   PutObjectCommand,
@@ -48,10 +48,11 @@ export class DsdUploadsService {
       },
     });
 
+    // Don't specify ContentType in the command to make the presigned URL more flexible
+    // The client can send any Content-Type header without getting a 403 error
     const command = new PutObjectCommand({
       Bucket: bucket,
       Key: key,
-      ContentType: dto.contentType,
     });
 
     const uploadUrl = await getSignedUrl(s3Client, command, { expiresIn });
@@ -60,6 +61,7 @@ export class DsdUploadsService {
       key,
       uploadUrl,
       expiresIn,
+      contentType: dto.contentType, // Return the content type for frontend to use
     };
   }
 

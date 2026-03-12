@@ -100,35 +100,33 @@ export class ProjectsService {
    */
   async queueManualProjectCreation(
     createProjectDto: CreateProjectDto,
-    file?: any,
   ): Promise<SyncResponseDto> {
     this.logger.log(
-      `Queueing manual project creation for projectId: ${createProjectDto.projectId}${file ? ' with Excel file' : ''}`,
+      `Queueing manual project creation for d365ProjectId: ${createProjectDto.d365ProjectId}${createProjectDto.fileWithoutComplexKey || createProjectDto.fileWithComplexKey ? ' with Excel files from S3' : ''}`,
     );
 
-    const jobId = `create-${createProjectDto.projectId}-${Date.now()}`;
+    const jobId = `create-${createProjectDto.d365ProjectId}-${Date.now()}`;
 
     // Create job record in database
     await this.prisma.projectSyncJob.create({
       data: {
         jobId,
-        projectId: createProjectDto.projectId,
-        dataAreaId: 'manual', // Mark as manually created
+        projectId: createProjectDto.d365ProjectId,
+        dataAreaId: createProjectDto.dataAreaId || 'ps',
         status: 'WAITING',
         progress: 0,
         attempts: 0,
       },
     });
 
-    // Add job to queue with file buffer if provided
+    // Add job to queue with S3 keys if provided
     const job = await this.projectSyncQueue.add(
       QUEUE_JOBS.MANUAL_CREATE,
       {
-        projectId: createProjectDto.projectId,
-        name: createProjectDto.name,
-        description: createProjectDto.description,
-        location: createProjectDto.location,
-        fileBase64: file?.buffer ? file.buffer.toString('base64') : undefined, // Convert to base64 for serialization
+        d365ProjectId: createProjectDto.d365ProjectId,
+        dataAreaId: createProjectDto.dataAreaId || 'ps',
+        fileWithoutComplexKey: createProjectDto.fileWithoutComplexKey,
+        fileWithComplexKey: createProjectDto.fileWithComplexKey,
         attemptNumber: 1,
       },
       {
@@ -139,68 +137,77 @@ export class ProjectsService {
 
     return {
       jobId: job.id as string,
-      message: file
-        ? 'Project creation job with Excel file has been queued successfully'
-        : 'Project creation job has been queued successfully',
-      projectId: createProjectDto.projectId,
-      dataAreaId: 'manual',
+      message:
+        createProjectDto.fileWithoutComplexKey ||
+        createProjectDto.fileWithComplexKey
+          ? 'Project creation job with Excel files has been queued successfully'
+          : 'Project creation job has been queued successfully',
+      projectId: createProjectDto.d365ProjectId,
+      dataAreaId: createProjectDto.dataAreaId || 'ps',
     };
   }
 
   /**
-   * Create project manually (without D365 sync)
+   * Create project manually (fetches from D365 and saves locally)
    */
   async createProjectManually(
-    projectId: string,
-    name: string,
-    description?: string,
-    location?: string,
+    d365ProjectId: string,
+    dataAreaId: string,
   ): Promise<any> {
-    this.logger.log(`Creating project manually: ${projectId} - ${name}`);
+    this.logger.log(
+      `Creating project manually: ${d365ProjectId} from D365 (${dataAreaId})`,
+    );
 
     try {
       // Check if project with same ID already exists
       const existingProject = await this.prisma.project.findFirst({
         where: {
-          d365ProjectId: projectId,
+          d365ProjectId: d365ProjectId,
         },
       });
 
       if (existingProject) {
         this.logger.warn(
-          `Project with ID ${projectId} already exists. Updating...`,
+          `Project with ID ${d365ProjectId} already exists. Returning existing project...`,
         );
-
-        const updatedProject = await this.prisma.project.update({
-          where: { id: existingProject.id },
-          data: {
-            projectName: name,
-            description: description ?? null,
-            location: location ?? null,
-            status: 'ACTIVE',
-            updatedAt: new Date(),
-          },
-        });
 
         return {
           success: true,
-          message: 'Project updated successfully',
-          projectId,
-          databaseId: updatedProject.id,
+          message: 'Project already exists',
+          projectId: d365ProjectId,
+          databaseId: existingProject.id,
           createdAt: new Date().toISOString(),
           isNew: false,
-          localData: updatedProject,
+          localData: existingProject,
         };
       }
 
-      // Create new project
+      // Fetch project details from D365
+      this.logger.log(
+        `Fetching project details from D365 for ${d365ProjectId}`,
+      );
+      const d365Project = await this.dynamicsService.getProjectById(
+        d365ProjectId,
+        dataAreaId,
+      );
+
+      if (!d365Project) {
+        throw new Error(
+          `Project ${d365ProjectId} not found in Dynamics 365 (${dataAreaId})`,
+        );
+      }
+
+      // Create new project with D365 data
       const newProject = await this.prisma.project.create({
         data: {
-          d365ProjectId: projectId,
-          projectName: name,
-          description: description ?? null,
-          location: location ?? null,
-          dataAreaId: 'manual',
+          d365ProjectId: d365ProjectId,
+          projectName:
+            (d365Project.ProjName as string) ||
+            (d365Project.ProjId as string) ||
+            d365ProjectId,
+          description: (d365Project.ProjDescription as string) || null,
+          location: (d365Project.ProjLocation as string) || null,
+          dataAreaId: dataAreaId,
           status: 'ACTIVE',
           createdAt: new Date(),
           updatedAt: new Date(),
@@ -214,7 +221,7 @@ export class ProjectsService {
       return {
         success: true,
         message: 'Project created successfully',
-        projectId,
+        projectId: d365ProjectId,
         databaseId: newProject.id,
         createdAt: new Date().toISOString(),
         isNew: true,
@@ -222,7 +229,7 @@ export class ProjectsService {
       };
     } catch (error) {
       this.logger.error(
-        `Failed to create project ${projectId}:`,
+        `Failed to create project ${d365ProjectId}:`,
         error instanceof Error ? error.stack : String(error),
       );
       throw error;
