@@ -82,7 +82,7 @@ export async function parseExcelActivities(
       if (!value) return undefined;
       // Remove commas and parse
       const cleaned = value.replace(/,/g, '');
-      const parsed = parseFloat(cleaned);
+      const parsed = Number(cleaned);
       return isNaN(parsed) ? undefined : parsed;
     };
 
@@ -124,6 +124,7 @@ export async function parseExcelActivities(
 
       try {
         const pageItem = getCellValue(row, 1); // Column A
+        const mainActivityName = getCellValue(row, 2); // Column B - Trade Description (for reference)
         const priceCode = getCellValue(row, 3); // Column C
         const billDescription = getCellValue(row, 4); // Column D
         const unit = getCellValue(row, 5); // Column E
@@ -221,7 +222,8 @@ export async function parseExcelActivities(
 
           const activity: ParsedActivity = {
             activityNumber: mainActivityNumber, // Price Code
-            name: billDescription || 'Unnamed Activity', // Bill Description
+            name: mainActivityName,
+            description: billDescription, // Bill Description
             unit: unit || undefined,
             quantity: parseNumeric(billQuantity), // Bill Quantity
             outlineLevel: 1, // Main activity
@@ -241,7 +243,6 @@ export async function parseExcelActivities(
           //const resource = getCellValue(row, 11); // Column K - Resource
           const description = getCellValue(row, 11); // Column L - Description*
           const unit = getCellValue(row, 12); // Column M - Unit
-          const production = getCellValue(row, 13); // Column N - Production
           const netUsage = getCellValue(row, 14); // Column O - Net usage
           const netAmount = getCellValue(row, 15); // Column P - Net amount
 
@@ -254,11 +255,12 @@ export async function parseExcelActivities(
               name: description, // Description* or Resource
               type: typeValue, // Type
               unit: unit || undefined,
-              quantity: parseNumeric(production), // Production
+              quantity: parseNumeric(netUsage), // Production
               outlineLevel: 2, // Sub-activity
               displaySequence: parsedRows,
               parentActivityNumber: currentMainActivity, // Link to parent
-              BOQunitRate: parseNumeric(netUsage),
+              BOQunitRate:
+                (parseNumeric(netAmount) || 0) / (parseNumeric(netUsage) || 1),
               BOQamount: parseNumeric(netAmount), // Net amount
             };
 
