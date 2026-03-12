@@ -19,6 +19,7 @@ import {
   QUEUES,
   QUEUE_JOBS,
   ProjectSyncJobData,
+  ManualProjectCreateJobData,
 } from './queue/queue.constants';
 import { DynamicsEntityResponseDto, DynamicsQueryDto } from '../dynamics/dto';
 import {
@@ -29,6 +30,7 @@ import {
   MainActivityQueryDto,
   SubActivityQueryDto,
   ProjectQueryDto,
+  CreateProjectDto,
 } from './dto';
 import {
   ProjectD365Mapper,
@@ -49,7 +51,9 @@ export class ProjectsService {
     private readonly prisma: PrismaService,
     private readonly dynamicsService: DynamicsService,
     @InjectQueue(QUEUES.PROJECT_SYNC)
-    private readonly projectSyncQueue: Queue<ProjectSyncJobData>,
+    private readonly projectSyncQueue: Queue<
+      ProjectSyncJobData | ManualProjectCreateJobData
+    >,
   ) {}
 
   async queueProjectSync(
@@ -94,6 +98,273 @@ export class ProjectsService {
       projectId,
       dataAreaId,
     };
+  }
+
+  /**
+   * Queue manual project creation (without D365 sync)
+   */
+  async queueManualProjectCreation(
+    createProjectDto: CreateProjectDto,
+  ): Promise<SyncResponseDto> {
+    this.logger.log(
+      `Queueing manual project creation for d365ProjectId: ${createProjectDto.d365ProjectId}${createProjectDto.fileWithoutComplexKey || createProjectDto.fileWithComplexKey ? ' with Excel files from S3' : ''}`,
+    );
+
+    const jobId = `create-${createProjectDto.d365ProjectId}-${Date.now()}`;
+
+    // Create job record in database
+    await this.prisma.projectSyncJob.create({
+      data: {
+        jobId,
+        projectId: createProjectDto.d365ProjectId,
+        dataAreaId: createProjectDto.dataAreaId || 'ps',
+        status: 'WAITING',
+        progress: 0,
+        attempts: 0,
+      },
+    });
+
+    // Save import file keys to project_import_files table if provided
+    if (
+      createProjectDto.fileWithoutComplexKey ||
+      createProjectDto.fileWithComplexKey
+    ) {
+      // First check if project exists to get its database ID
+      const existingProject = await this.prisma.project.findFirst({
+        where: {
+          d365ProjectId: createProjectDto.d365ProjectId,
+        },
+      });
+
+      if (existingProject) {
+        // Project exists, save with projectId
+        await this.prisma.projectImportFile.create({
+          data: {
+            projectId: existingProject.id,
+            fileWithoutComplexKey: createProjectDto.fileWithoutComplexKey,
+            fileWithComplexKey: createProjectDto.fileWithComplexKey,
+            status: 'PENDING',
+          },
+        });
+      }
+      // If project doesn't exist yet, we'll save it in the processor after project creation
+    }
+
+    // Add job to queue with S3 keys if provided
+    const job = await this.projectSyncQueue.add(
+      QUEUE_JOBS.MANUAL_CREATE,
+      {
+        d365ProjectId: createProjectDto.d365ProjectId,
+        dataAreaId: createProjectDto.dataAreaId || 'ps',
+        fileWithoutComplexKey: createProjectDto.fileWithoutComplexKey,
+        fileWithComplexKey: createProjectDto.fileWithComplexKey,
+        attemptNumber: 1,
+      },
+      {
+        jobId,
+        priority: 2, // Higher priority than sync jobs
+      },
+    );
+
+    return {
+      jobId: job.id as string,
+      message:
+        createProjectDto.fileWithoutComplexKey ||
+        createProjectDto.fileWithComplexKey
+          ? 'Project creation job with Excel files has been queued successfully'
+          : 'Project creation job has been queued successfully',
+      projectId: createProjectDto.d365ProjectId,
+      dataAreaId: createProjectDto.dataAreaId || 'ps',
+    };
+  }
+
+  /**
+   * Create project manually (fetches from D365 and saves locally)
+   */
+  async createProjectManually(
+    d365ProjectId: string,
+    dataAreaId: string,
+  ): Promise<any> {
+    this.logger.log(
+      `Creating project manually: ${d365ProjectId} from D365 (${dataAreaId})`,
+    );
+
+    try {
+      // Check if project with same ID already exists
+      const existingProject = await this.prisma.project.findFirst({
+        where: {
+          d365ProjectId: d365ProjectId,
+        },
+      });
+
+      if (existingProject) {
+        this.logger.warn(
+          `Project with ID ${d365ProjectId} already exists. Returning existing project...`,
+        );
+
+        return {
+          success: true,
+          message: 'Project already exists',
+          projectId: d365ProjectId,
+          databaseId: existingProject.id,
+          createdAt: new Date().toISOString(),
+          isNew: false,
+          localData: existingProject,
+        };
+      }
+
+      // Fetch project details from D365
+      this.logger.log(
+        `Fetching project details from D365 for ${d365ProjectId}`,
+      );
+      const d365Project = await this.dynamicsService.getProjectById(
+        d365ProjectId,
+        dataAreaId,
+      );
+
+      if (!d365Project) {
+        throw new Error(
+          `Project ${d365ProjectId} not found in Dynamics 365 (${dataAreaId})`,
+        );
+      }
+
+      // Create new project with D365 data
+      const newProject = await this.prisma.project.create({
+        data: {
+          d365ProjectId: d365ProjectId,
+          projectName:
+            (d365Project.ProjName as string) ||
+            (d365Project.ProjId as string) ||
+            d365ProjectId,
+          description: (d365Project.ProjDescription as string) || null,
+          location: (d365Project.ProjLocation as string) || null,
+          dataAreaId: dataAreaId,
+          status: 'ACTIVE',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      });
+
+      this.logger.log(
+        `💾 Project created in database with ID: ${newProject.id}`,
+      );
+
+      return {
+        success: true,
+        message: 'Project created successfully',
+        projectId: d365ProjectId,
+        databaseId: newProject.id,
+        createdAt: new Date().toISOString(),
+        isNew: true,
+        localData: newProject,
+      };
+    } catch (error) {
+      this.logger.error(
+        `Failed to create project ${d365ProjectId}:`,
+        error instanceof Error ? error.stack : String(error),
+      );
+      throw error;
+    }
+  }
+
+  /**
+   * Create activities from parsed Excel data
+   */
+  async createActivitiesFromExcel(
+    projectDatabaseId: string,
+    activities: any[],
+  ): Promise<{ count: number; created: number; errors: string[] }> {
+    this.logger.log(
+      `Creating ${activities.length} activities for project ${projectDatabaseId}`,
+    );
+
+    const errors: string[] = [];
+    let created = 0;
+
+    // Build a map to track activity numbers to database IDs
+    const activityNumberToIdMap = new Map<string, string>();
+
+    try {
+      // Sort activities by outline level (process parents before children)
+      const sortedActivities = [...activities].sort(
+        (a, b) => a.outlineLevel - b.outlineLevel,
+      );
+
+      // Process activities in order
+      for (const activity of sortedActivities) {
+        try {
+          // Find parent activity ID if parentActivityNumber exists
+          let parentId: string | undefined;
+          if (
+            activity.parentActivityNumber &&
+            activityNumberToIdMap.has(activity.parentActivityNumber)
+          ) {
+            parentId = activityNumberToIdMap.get(activity.parentActivityNumber);
+          }
+
+          // Create unique taskElementId by including displaySequence to handle duplicates
+          // Format: projectId-parent-activityNumber-sequence
+          let taskElementId: string;
+          if (activity.outlineLevel === 2 && activity.parentActivityNumber) {
+            // Sub-activity: include parent, activityNumber AND sequence
+            taskElementId = `${projectDatabaseId}-${activity.parentActivityNumber}-${activity.activityNumber || 'sub'}-${activity.displaySequence}`;
+          } else {
+            // Main activity: include activityNumber AND sequence
+            taskElementId = `${projectDatabaseId}-${activity.activityNumber || 'main'}-${activity.displaySequence}`;
+          }
+
+          // Create activity in database
+          const createdActivity = await this.prisma.activity.create({
+            data: {
+              projectId: projectDatabaseId,
+              activityNumber: activity.activityNumber || null,
+              taskElementId: taskElementId, // Unique identifier with parent context
+              name: activity.name,
+              description: activity.description || null,
+              unit: activity.unit || null,
+              quantity: activity.quantity || 0,
+              outlineLevel: activity.outlineLevel || 1,
+              displaySequence: activity.displaySequence || 0,
+              status: activity.status || 'NOT_STARTED',
+              parentId: parentId || null,
+              BOQunitRate: activity.BOQunitRate || null,
+              BOQamount: activity.BOQamount || null,
+              BOQbudgetamount: activity.BOQbudgetamount || null,
+            },
+          });
+
+          // Store mapping for parent-child relationships
+          if (activity.activityNumber) {
+            activityNumberToIdMap.set(
+              activity.activityNumber,
+              createdActivity.id,
+            );
+          }
+
+          created++;
+        } catch (error) {
+          const errorMsg = `Failed to create activity ${activity.activityNumber || activity.name}: ${error instanceof Error ? error.message : String(error)}`;
+          this.logger.error(errorMsg);
+          errors.push(errorMsg);
+        }
+      }
+
+      this.logger.log(
+        `Successfully created ${created}/${activities.length} activities`,
+      );
+
+      return {
+        count: activities.length,
+        created,
+        errors,
+      };
+    } catch (error) {
+      this.logger.error(
+        'Failed to create activities from Excel:',
+        error instanceof Error ? error.stack : String(error),
+      );
+      throw error;
+    }
   }
 
   async syncProjectFromD365(
@@ -274,6 +545,87 @@ export class ProjectsService {
         ...data,
       },
     });
+  }
+
+  /**
+   * Save project import files to database
+   */
+  async saveProjectImportFiles(
+    projectId: string,
+    fileWithoutComplexKey?: string,
+    fileWithComplexKey?: string,
+  ): Promise<{ id: string }> {
+    // Check if entry already exists for this project
+    const existing = await this.prisma.projectImportFile.findFirst({
+      where: {
+        projectId,
+        status: 'PENDING',
+      },
+    });
+
+    if (existing) {
+      // Update existing entry
+      const updated = await this.prisma.projectImportFile.update({
+        where: { id: existing.id },
+        data: {
+          fileWithoutComplexKey,
+          fileWithComplexKey,
+          updatedAt: new Date(),
+        },
+      });
+      return { id: updated.id };
+    }
+
+    // Create new entry
+    const created = await this.prisma.projectImportFile.create({
+      data: {
+        projectId,
+        fileWithoutComplexKey,
+        fileWithComplexKey,
+        status: 'PENDING',
+      },
+    });
+
+    return { id: created.id };
+  }
+
+  /**
+   * Update import file status
+   */
+  async updateImportFileStatus(
+    importFileId: string,
+    status: 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED',
+  ): Promise<void> {
+    await this.prisma.projectImportFile.update({
+      where: { id: importFileId },
+      data: { status, updatedAt: new Date() },
+    });
+  }
+
+  /**
+   * Get latest import files for a project
+   */
+  async getLatestProjectImportFiles(projectId: string): Promise<{
+    fileWithoutComplexKey?: string;
+    fileWithComplexKey?: string;
+  } | null> {
+    const latest = await this.prisma.projectImportFile.findFirst({
+      where: { projectId },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        fileWithoutComplexKey: true,
+        fileWithComplexKey: true,
+      },
+    });
+
+    if (!latest) {
+      return null;
+    }
+
+    return {
+      fileWithoutComplexKey: latest.fileWithoutComplexKey ?? undefined,
+      fileWithComplexKey: latest.fileWithComplexKey ?? undefined,
+    };
   }
 
   /**
@@ -978,7 +1330,7 @@ export class ProjectsService {
   ): Promise<{ data: unknown[]; total: number; page: number; limit: number }> {
     const page = Number(query.page) || 1;
 
-    const limit = Number(query.limit) || 10;
+    const limit = Number(query.limit) || 500;
     const skip = (page - 1) * limit;
 
     const project = await this.prisma.project.findFirst({

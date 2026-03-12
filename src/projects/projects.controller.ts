@@ -15,6 +15,7 @@ import {
   ApiResponse,
   ApiOkResponse,
   ApiBearerAuth,
+  ApiBody,
 } from '@nestjs/swagger';
 import { ProjectsService } from './projects.service';
 import {
@@ -25,6 +26,7 @@ import {
   MainActivityQueryDto,
   SubActivityQueryDto,
   ProjectQueryDto,
+  CreateProjectDto,
 } from './dto';
 import { RequirePermissions, CurrentUser } from '../auth/decorators';
 import { PaginatedResponseDto } from '../common/dto';
@@ -63,6 +65,68 @@ export class ProjectsController {
       syncProjectDto.projectId,
       syncProjectDto.dataAreaId || 'ps',
     );
+  }
+
+  @Post('create')
+  @RequirePermissions({ resource: 'projects', action: 'create' })
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiBody({
+    type: CreateProjectDto,
+    description: 'Project creation request with S3 file keys',
+    examples: {
+      'With Simple Activities': {
+        value: {
+          d365ProjectId: 'D365-PRJ-001',
+          dataAreaId: 'ps',
+          fileWithoutComplexKey:
+            'project_import_files/project_D365-PRJ-001/without_complex/1710234567890_activities.xlsx',
+        },
+      },
+      'With Complex Activities': {
+        value: {
+          d365ProjectId: 'D365-PRJ-001',
+          dataAreaId: 'ps',
+          fileWithComplexKey:
+            'project_import_files/project_D365-PRJ-001/with_complex/1710234567890_complex-activities.xlsx',
+        },
+      },
+      'With Both File Types': {
+        value: {
+          d365ProjectId: 'D365-PRJ-001',
+          dataAreaId: 'ps',
+          fileWithoutComplexKey:
+            'project_import_files/project_D365-PRJ-001/without_complex/1710234567890_activities.xlsx',
+          fileWithComplexKey:
+            'project_import_files/project_D365-PRJ-001/with_complex/1710234567890_complex-activities.xlsx',
+        },
+      },
+    },
+  })
+  @ApiOperation({
+    summary: 'Step 2: Create project manually with Excel files from S3',
+    description:
+      'Queues a background job to create a project with activities from Excel files in S3. ' +
+      'WORKFLOW: (1) Upload files via POST /projects/uploads/presigned-url to get presigned URLs, ' +
+      '(2) Upload your Excel files to S3 using the presigned URLs with HTTP PUT, ' +
+      '(3) Call this endpoint with the S3 keys from step 1. Returns job ID for tracking.',
+  })
+  @ApiResponse({
+    status: HttpStatus.ACCEPTED,
+    description:
+      'Project creation job queued successfully. Use job ID to check status.',
+  })
+  @ApiResponse({
+    status: HttpStatus.UNAUTHORIZED,
+    description: 'Unauthorized - Invalid or missing JWT token',
+  })
+  @ApiResponse({
+    status: HttpStatus.BAD_REQUEST,
+    description: 'Invalid request data',
+  })
+  async createProject(
+    @Body() createProjectDto: CreateProjectDto,
+  ): Promise<any> {
+    return this.projectsService.queueManualProjectCreation(createProjectDto);
   }
 
   @Get('jobs')

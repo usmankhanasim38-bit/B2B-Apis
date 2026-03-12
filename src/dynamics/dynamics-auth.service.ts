@@ -96,6 +96,6 @@ export class DynamicsAuthService {
       `D365 access token obtained, expires in ${data.expires_in}s (buffered by ${this.tokenBufferSeconds}s)`,
     );
 
-    return this.cachedToken as string;
+    return this.cachedToken;
   }
 }

@@ -19,4 +19,11 @@ export class PresignedUploadUrlResponseDto {
     example: 604800,
   })
   expiresIn: number;
+
+  @ApiProperty({
+    description:
+      'Content-Type header that should be used when uploading (recommended but optional)',
+    example: 'image/jpeg',
+  })
+  contentType: string;
 }
